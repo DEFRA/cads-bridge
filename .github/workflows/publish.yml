@@ -22,21 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
-        uses: actions/checkout@v4
-
-      - name: Check out cads data seed
-        uses: actions/checkout@v4
-        with:
-          repository: DEFRA/cads-data-seed
-          path: cads-data-seed
-          ref: main
-          token: ${{ secrets.CADS_DATA_SEED_PAT_TOKEN }}
-
-      - name: Copy SQL files into build context
-        run: |
-          mkdir -p sql
-          cp -r cads-data-seed/sql/* sql/
-          rm -rf cads-data-seed
+        uses: actions/checkout@v4      
 
       - name: List SQL files in build context
         run: |
