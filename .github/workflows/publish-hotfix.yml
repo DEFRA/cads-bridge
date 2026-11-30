@@ -11,6 +11,7 @@ permissions:
 env:
   AWS_REGION: eu-west-2
   AWS_ACCOUNT_ID: "094954420758"
+  ENABLE_SEED_CHECKOUT: false
 
 jobs:
   build:
@@ -24,6 +25,7 @@ jobs:
           fetch-depth: 0 # Depth 0 required for branch-based versioning
 
       - name: Check out cads data seed
+        if: ${{ env.ENABLE_SEED_CHECKOUT == 'true' }}
         uses: actions/checkout@v4
         with:
           repository: DEFRA/cads-data-seed
@@ -31,13 +33,15 @@ jobs:
           ref: main
           token: ${{ secrets.CADS_DATA_SEED_PAT_TOKEN }}
 
-      - name: Copy SQL files into build context 
+      - name: Copy SQL files into build context
+        if: ${{ env.ENABLE_SEED_CHECKOUT == 'true' }}
         run: |
           mkdir -p sql
           cp -r cads-data-seed/sql/* sql/
           rm -rf cads-data-seed
 
       - name: List SQL files in build context
+        if: ${{ env.ENABLE_SEED_CHECKOUT == 'true' }}
         run: |
           echo "SQL files in build context:"
           ls -R sql
