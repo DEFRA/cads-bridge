@@ -28,7 +28,7 @@ public static class EndpointExtensions
         GetInternalFilesRequestValidator validator,
         CancellationToken cancellationToken)
     {
-        var request = new  GetInternalFilesRequest(fileName);
+        var request = new GetInternalFilesRequest(fileName);
         var validationResult = await validator.ValidateAsync(request, cancellationToken);
 
         if (!validationResult.IsValid)

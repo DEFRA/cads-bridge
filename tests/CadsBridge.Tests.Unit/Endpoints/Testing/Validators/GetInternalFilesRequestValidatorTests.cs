@@ -1,4 +1,4 @@
-﻿using CadsBridge.Endpoints.Testing.Models;
+using CadsBridge.Endpoints.Testing.Models;
 using CadsBridge.Endpoints.Testing.Validators;
 using FluentValidation.TestHelper;
 
@@ -20,7 +20,7 @@ public class GetInternalFilesRequestValidatorTests
 
         var request = new GetInternalFilesRequest(validFilename);
 
-        var validationResult = await  _validator.ValidateAsync(request, TestContext.Current.CancellationToken);
+        var validationResult = await _validator.ValidateAsync(request, TestContext.Current.CancellationToken);
 
         Assert.True(validationResult.IsValid);
     }
@@ -32,7 +32,7 @@ public class GetInternalFilesRequestValidatorTests
 
         var request = new GetInternalFilesRequest(validFilename);
 
-        var validationResult = await  _validator.TestValidateAsync(request, null, TestContext.Current.CancellationToken);
+        var validationResult = await _validator.TestValidateAsync(request, null, TestContext.Current.CancellationToken);
 
         Assert.False(validationResult.IsValid);
         validationResult.ShouldHaveValidationErrorFor(x => x.FileName)
