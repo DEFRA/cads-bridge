@@ -1,4 +1,4 @@
-﻿using CadsBridge.Endpoints.Testing.Models;
+using CadsBridge.Endpoints.Testing.Models;
 using CadsBridge.Infrastructure.DataLoad.Services.Testing;
 using CadsBridge.Infrastructure.DataLoad.Sources.Parsers;
 using FluentValidation;
@@ -18,7 +18,7 @@ public class GetInternalFilesRequestValidator : AbstractValidator<GetInternalFil
             .NotNull()
             .Matches(TestingConstants.ValidE2EFilenamePattern)
             .WithMessage(FilenameFormatErrorMessage)
-            .Must(x => CtsmFilenameParser.TryParse(x, out CtsmFilename _))
+            .Must(x => CtsmFilenameParser.TryParse(x, out _))
             .WithMessage(FilenameFormatErrorMessage);
     }
 }
