@@ -11,7 +11,6 @@ using CadsBridge.Testing.Support.Utilities.Assertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Moq;
-using Newtonsoft.Json.Linq;
 using System.Threading.Channels;
 
 namespace CadsBridge.Infrastructure.Tests.Unit.DataLoad.Services;
