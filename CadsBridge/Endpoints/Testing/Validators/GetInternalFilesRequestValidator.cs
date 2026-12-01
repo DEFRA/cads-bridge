@@ -16,7 +16,7 @@ public class GetInternalFilesRequestValidator : AbstractValidator<GetInternalFil
         RuleFor(x => x.FileName)
             .Cascade(CascadeMode.Stop)
             .NotNull()
-            .Matches(TestingConstants.ValidE2EFilenamePattern)
+            .Matches(TestingConstants.ValidE2EFilenamePattern())
             .WithMessage(FilenameFormatErrorMessage)
             .Must(x => CtsmFilenameParser.TryParse(x, out _))
             .WithMessage(FilenameFormatErrorMessage);

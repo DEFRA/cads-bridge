@@ -20,14 +20,18 @@ using System.Text.RegularExpressions;
 
 namespace CadsBridge.Infrastructure.DataLoad.Services.Testing;
 
-public class InternalFileService(
+public partial class InternalFileService(
     IS3ClientFactory s3ClientFactory,
     IFileEncryptor fileEncryptor,
     IOptions<EncryptionConfig> encryptionOptions,
     ILogger<InternalFileService> logger) : IInternalFileService
 {
     private const string DataRecordPrefix = "D|";
-    private static readonly Regex s_chunkNumberPattern = new(@"-part-(?<chunkNumber>\d{1,9})\.csv$", RegexOptions.CultureInvariant);
+
+    [GeneratedRegex(
+        @"-part-(?<chunkNumber>\d{1,9})\.csv$",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex ChunkNumberPattern();
 
     public async Task<IReadOnlyList<InternalFileChunk>> ListChunksAsync(string fileName, CancellationToken cancellationToken = default)
     {
@@ -55,7 +59,7 @@ public class InternalFileService(
 
     internal static string GetPartsFolder(string fileName)
     {
-        if (!CtsmFilenameParser.TryParse(fileName, out var parsed) || parsed is null || !TestingConstants.ValidE2EFilenamePattern.IsMatch(fileName))
+        if (!CtsmFilenameParser.TryParse(fileName, out var parsed) || parsed is null || !TestingConstants.ValidE2EFilenamePattern().IsMatch(fileName))
         {
             throw new FormatException($"fileName '{fileName}' is not valid.");
         }
@@ -119,7 +123,7 @@ public class InternalFileService(
     {
         chunkNumber = 0;
 
-        var match = s_chunkNumberPattern.Match(key);
+        var match = ChunkNumberPattern().Match(key);
         if (!match.Success)
         {
             return false;
