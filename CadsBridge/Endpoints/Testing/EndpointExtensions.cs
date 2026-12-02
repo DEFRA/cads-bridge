@@ -16,10 +16,12 @@ public static class EndpointExtensions
     public static void CreateTestSupportEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/v1/test-support/files", UploadTestFiles)
-            .RequireAuthorization(AuthenticationConstants.DefaultPolicy);
+            .RequireAuthorization(AuthenticationConstants.DefaultPolicy)
+            .ExcludeFromDescription();
 
         app.MapGet("/api/v1/test-support/internal-files", GetInternalFiles)
-            .RequireAuthorization(AuthenticationConstants.DefaultPolicy);
+            .RequireAuthorization(AuthenticationConstants.DefaultPolicy)
+            .ExcludeFromDescription();
     }
 
     private static async Task<IResult> GetInternalFiles(

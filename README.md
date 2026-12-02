@@ -263,6 +263,20 @@ docker compose ps
 
 Or use Docker Desktop.
 
+### OpenApi documentation
+
+The OpenApi schema is served without authentication under `/documentation`. The CDP API Gateway forwards its default `/documentation/` entry to these routes, which is how the API appears in the CDP API directory.
+
+| Route                                              | Content                              |
+| -------------------------------------------------- | ------------------------------------ |
+| `/documentation`                                   | Web page with links to every version |
+| `/documentation/v1.json`, `/documentation/v1.yaml` | Version 1 OpenApi schema             |
+
+For example, http://localhost:5550/documentation.
+
+The schema describes `POST /import`, `POST /split` and `GET /data-seed/import`, and declares the `Bearer` and `Basic` security schemes.
+The test support and SQS admin endpoints are deliberately left out.
+
 ### Testing
 
 A guide for the testing standards can be [found here](https://eaflood.atlassian.net/wiki/spaces/LDD/pages/6435308220/Backend+development+testing+baseline).
