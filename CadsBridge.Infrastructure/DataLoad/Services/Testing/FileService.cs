@@ -20,11 +20,11 @@ using System.Text.RegularExpressions;
 
 namespace CadsBridge.Infrastructure.DataLoad.Services.Testing;
 
-public class InternalFileService(
+public class FileService(
     IS3ClientFactory s3ClientFactory,
     IFileEncryptor fileEncryptor,
     IOptions<EncryptionConfig> encryptionOptions,
-    ILogger<InternalFileService> logger) : IInternalFileService
+    ILogger<FileService> logger) : IFileService
 {
     private const string DataRecordPrefix = "D|";
     private static readonly Regex s_chunkNumberPattern = new(@"-part-(?<chunkNumber>\d{1,9})\.csv$",  RegexOptions.CultureInvariant);
@@ -51,6 +51,11 @@ public class InternalFileService(
         }
 
         return chunks;
+    }
+
+    public Task<DeleteFilesResult> DeleteFilesAsync(string fileName, CancellationToken cancellationToken = default)
+    {
+        throw new NotImplementedException();
     }
 
     internal static string GetPartsFolder(string fileName)

@@ -32,7 +32,7 @@ public class GetInternalFilesEndpointTests
     [Fact]
     public async Task GetInternalFiles_ReturnsChunksInCamelCaseContract()
     {
-        var inspection = new Mock<IInternalFileService>();
+        var inspection = new Mock<IFileService>();
         inspection.Setup(x => x.ListChunksAsync(FileName, It.IsAny<CancellationToken>()))
             .ReturnsAsync([
                 new InternalFileChunk("import/cts/bulk/x/x-part-0001.csv", 1, 123, 5),

@@ -16,7 +16,7 @@ using System.Text;
 
 namespace CadsBridge.Infrastructure.Tests.Unit.DataLoad.Services.Testing;
 
-public class InternalFileServiceTests
+public class FileServiceTests
 {
     private const string Bucket = "internal-bucket";
     private const string FileName = "CTSM_CADS_ETE_BULK_00001_001_CT_LOCATIONS_2026-07-28-094638.csv";
@@ -31,7 +31,7 @@ public class InternalFileServiceTests
     private readonly FileEncryptor _encryptor = new(
         new InMemoryMasterKeyProvider(TestEncryptionKeyProvider.CurrentKeyId, TestEncryptionKeyProvider.Keys));
 
-    public InternalFileServiceTests()
+    public FileServiceTests()
     {
         _s3.Setup(x => x.GetObjectAsync(Bucket, It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((string _, string key, CancellationToken _) => new GetObjectResponse
@@ -155,7 +155,7 @@ public class InternalFileServiceTests
     [InlineData("CTSM_CADS_ETE_BULK_00003_CT_LOCATIONS_2026-07-28-094638.csv", "import/cts/bulk/CTSM_CADS_ETE_BULK_00003_CT_LOCATIONS_2026-07-28-094638/")]
     public void GetPartsFolder_ReturnsSplitFolderForFile(string fileName, string expected)
     {
-        InternalFileService.GetPartsFolder(fileName).Should().Be(expected);
+        FileService.GetPartsFolder(fileName).Should().Be(expected);
     }
 
     [Theory]
@@ -174,7 +174,7 @@ public class InternalFileServiceTests
     [InlineData($" {FileName}")]
     public void GetPartsFolder_WithInvalidOrNonE2eName_ThrowsFormatException(string? fileName)
     {
-        var act = () => InternalFileService.GetPartsFolder(fileName!);
+        var act = () => FileService.GetPartsFolder(fileName!);
 
         act.Should().Throw<FormatException>();
     }
@@ -206,13 +206,13 @@ public class InternalFileServiceTests
 
         var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes("D|0|Zero\n" + content)).ToArray();
 
-        var count = await InternalFileService.CountDataRecordsAsync(
+        var count = await FileService.CountDataRecordsAsync(
             new MemoryStream(bytes), TestContext.Current.CancellationToken);
 
         count.Should().Be(3);
     }
 
-    private InternalFileService CreateSut(bool encryptionEnabled)
+    private FileService CreateSut(bool encryptionEnabled)
     {
         var factory = new S3ClientFactory();
         factory.RegisterMockClient<InternalStorageClient>(Bucket, _s3.Object);
@@ -224,11 +224,11 @@ public class InternalFileServiceTests
             StorageEncryptionEnabled = encryptionEnabled
         });
 
-        return new InternalFileService(
+        return new FileService(
             factory,
             _encryptor,
             options,
-            NullLogger<InternalFileService>.Instance);
+            NullLogger<FileService>.Instance);
     }
 
     private void SetupListing(params ListObjectsV2Response[] pages)

@@ -1,5 +1,6 @@
 ﻿using CadsBridge.Endpoints.Testing.Models;
 using CadsBridge.Endpoints.Testing.Validators;
+using CadsBridge.Infrastructure.DataLoad.Services.Testing;
 using FluentValidation.TestHelper;
 
 namespace CadsBridge.Tests.Unit.Endpoints.Testing.Validators;
@@ -36,6 +37,6 @@ public class GetInternalFilesRequestValidatorTests
 
         Assert.False(validationResult.IsValid);
         validationResult.ShouldHaveValidationErrorFor(x => x.FileName)
-            .WithErrorMessage("Must be a valid ETE CTSM filename");
+            .WithErrorMessage(TestingConstants.FilenameFormatErrorMessage);
     }
 }
