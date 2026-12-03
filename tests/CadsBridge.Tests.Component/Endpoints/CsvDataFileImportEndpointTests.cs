@@ -233,7 +233,7 @@ public class CsvDataFileImportEndpointTests
     {
         var content = HttpContentUtility.CreateApplicationJsonAsStringContent(request ?? new CsvDataFileImportRequest([]));
         var client = factory.CreateClient().AddBasicTestApiKey();
-        var response = await client.PostAsync("import", content, TestContext.Current.CancellationToken);
+        var response = await client.PostAsync("api/v1/import", content, TestContext.Current.CancellationToken);
 
         return response;
     }

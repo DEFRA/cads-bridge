@@ -274,8 +274,7 @@ The OpenApi schema is served without authentication under `/documentation`. The 
 
 For example, http://localhost:5550/documentation.
 
-The schema describes `POST /import`, `POST /split` and `GET /data-seed/import`, and declares the `Bearer` and `Basic` security schemes.
-The test support and SQS admin endpoints are deliberately left out.
+The schema describes `POST /api/v1/import`, `POST /api/v1/split` and `GET /api/v1/data-seed/import`, and declares the `Bearer` and `Basic` security schemes.
 
 ### Testing
 

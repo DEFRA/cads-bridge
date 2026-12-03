@@ -45,6 +45,7 @@ public static class WebApplicationExtensions
         foreach (var format in new[] { "json", "yaml" })
         {
             _ = app.MapOpenApi($"{DocumentationEndpoint.Route}/{{documentName}}.{format}")
+                .WithDocumentPerVersion()
                 .AllowAnonymous();
         }
 

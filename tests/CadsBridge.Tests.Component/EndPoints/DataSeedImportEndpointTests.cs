@@ -91,7 +91,7 @@ public class DataSeedImportEndpointTests
     private static async Task<HttpResponseMessage> TriggerImportJob(CadsBridgeWebAppFactory factory)
     {
         var client = factory.CreateClient().AddBasicTestApiKey();
-        var response = await client.GetAsync("data-seed/import", TestContext.Current.CancellationToken);
+        var response = await client.GetAsync("api/v1/data-seed/import", TestContext.Current.CancellationToken);
 
         return response;
     }

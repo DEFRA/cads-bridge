@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using CadsBridge.Application.DataLoad.Jobs;
 using CadsBridge.Application.DataLoad.Scanning;
 using CadsBridge.Application.DataLoad.Services;
@@ -13,13 +14,24 @@ public static class EndpointsExtensions
 {
     public static void CreateEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapPost("import", Import)
+        var versionSet = app
+            .NewApiVersionSet()
+            .HasApiVersion(new ApiVersion(1, 0))
+            .ReportApiVersions()
+            .Build();
+
+        var v1 = app
+            .MapGroup("/api/v{version:apiVersion}")
+            .WithApiVersionSet(versionSet)
+            .MapToApiVersion(new ApiVersion(1, 0));
+
+        v1.MapPost("import", Import)
             .RequireAuthorization(AuthenticationConstants.DefaultPolicy);
 
-        app.MapPost("split", Split)
+        v1.MapPost("split", Split)
             .RequireAuthorization(AuthenticationConstants.DefaultPolicy);
 
-        app.MapGet("data-seed/import", GetDataSeed)
+        v1.MapGet("data-seed/import", GetDataSeed)
             .RequireAuthorization(AuthenticationConstants.DefaultPolicy);
     }
 

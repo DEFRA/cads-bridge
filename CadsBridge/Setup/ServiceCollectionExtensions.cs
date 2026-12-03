@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using CadsBridge.Application.Identity;
 using CadsBridge.Application.Setup;
 using CadsBridge.Infrastructure.Authentication.Configuration;
@@ -34,9 +35,22 @@ public static class ServiceCollectionExtensions
                 }
             });
 
-        services.AddOpenApi(options =>
+        // Api versioning and OpenAPI configuration
+        _ = services.AddApiVersioning(options =>
         {
-            options.AddDocumentTransformer((document, context, cancellationToken) =>
+            options.AssumeDefaultVersionWhenUnspecified = true;
+            options.ReportApiVersions = true;
+            options.ApiVersionReader = new UrlSegmentApiVersionReader();
+        })
+        .AddMvc()
+        .AddApiExplorer(options =>
+        {
+            options.GroupNameFormat = "'v'VVV";
+            options.SubstituteApiVersionInUrl = true;
+        })
+        .AddOpenApi(options =>
+        {
+            options.Document.AddDocumentTransformer((document, context, cancellationToken) =>
             {
                 document.Components ??= new OpenApiComponents();
                 document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();

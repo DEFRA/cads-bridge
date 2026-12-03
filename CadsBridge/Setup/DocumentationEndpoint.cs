@@ -1,3 +1,5 @@
+using Asp.Versioning.ApiExplorer;
+using System.Net;
 using System.Text;
 
 namespace CadsBridge.Setup;
@@ -5,9 +7,8 @@ namespace CadsBridge.Setup;
 public static class DocumentationEndpoint
 {
     public const string Route = "/documentation";
-    public const string Version = "v1";
 
-    public static IResult GetIndex()
+    public static IResult GetIndex(IApiVersionDescriptionProvider provider)
     {
         var html = new StringBuilder()
             .AppendLine("<!DOCTYPE html>")
@@ -15,9 +16,14 @@ public static class DocumentationEndpoint
             .AppendLine("<head><meta charset=\"utf-8\"><title>CADS Bridge API documentation</title></head>")
             .AppendLine("<body>")
             .AppendLine("<h1>CADS Bridge API</h1>")
-            .AppendLine("<ul>")
-            .AppendLine($"<li>{Version}: <a href=\"{Route}/{Version}.json\">JSON</a> <a href=\"{Route}/{Version}.yaml\">YAML</a></li>")
-            .AppendLine("</ul>")
+            .AppendLine("<ul>");
+
+        foreach (var version in provider.ApiVersionDescriptions.Select(d => WebUtility.HtmlEncode(d.GroupName)))
+        {
+            html.AppendLine($"<li>{version}: <a href=\"{Route}/{version}.json\">JSON</a> <a href=\"{Route}/{version}.yaml\">YAML</a></li>");
+        }
+
+        html.AppendLine("</ul>")
             .AppendLine("</body>")
             .AppendLine("</html>");
 
