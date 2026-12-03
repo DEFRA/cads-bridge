@@ -146,7 +146,7 @@ public class GetInternalFilesEndpointTests(ApiContainerFixture apiContainerFixtu
     private async Task TriggerImportAsync(string externalKey)
     {
         var response = await apiContainerFixture.HttpClient!.PostAsync(
-            "import",
+            "api/v1/import",
             HttpContentUtility.CreateApplicationJsonAsStringContent(
                 new CsvDataFileImportRequest([new CsvDataFileImportRequestItem(externalKey)])),
             TestContext.Current.CancellationToken);

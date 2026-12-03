@@ -119,7 +119,7 @@ public class CsvDataFileImportEndpointTests(ApiContainerFixture apiContainerFixt
     {
         var requestContent = request != null ? HttpContentUtility.CreateApplicationJsonAsStringContent(request) : EmptyImportRequest;
 
-        var response = await fixture.HttpClient!.PostAsync("import", requestContent, TestContext.Current.CancellationToken);
+        var response = await fixture.HttpClient!.PostAsync("api/v1/import", requestContent, TestContext.Current.CancellationToken);
 
         return response;
     }
