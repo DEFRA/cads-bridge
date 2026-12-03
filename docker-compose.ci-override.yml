@@ -15,6 +15,7 @@ services:
       - Storage__Internal__HealthcheckEnabled=true
       - Storage__External__BucketName=cads-external-bucket
       - Storage__External__HealthcheckEnabled=true
+      - Storage__External__UseIamAuthentication=true
       - Storage__External__AccessKeySecretName=
       - Storage__External__SecretKeySecretName=
       - Storage__External__EnvironmentName=PreProd
