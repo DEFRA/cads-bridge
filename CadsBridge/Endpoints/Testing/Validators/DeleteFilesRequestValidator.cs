@@ -15,7 +15,7 @@ public class DeleteFilesRequestValidator : AbstractValidator<DeleteFilesRequest>
             .NotNull()
             .Matches(TestingConstants.ValidE2EFilenamePattern)
             .WithMessage(TestingConstants.FilenameFormatErrorMessage)
-            .Must(x => CtsmFilenameParser.TryParse(x, out CtsmFilename _))
+            .Must(x => CtsmFilenameParser.TryParse(x!, out _))
             .WithMessage(TestingConstants.FilenameFormatErrorMessage);
     }
 }

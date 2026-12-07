@@ -7,7 +7,6 @@ namespace CadsBridge.Endpoints.Testing.Validators;
 
 public class GetInternalFilesRequestValidator : AbstractValidator<GetInternalFilesRequest>
 {
-
     public GetInternalFilesRequestValidator()
     {
         RuleLevelCascadeMode = CascadeMode.Stop;
@@ -16,7 +15,7 @@ public class GetInternalFilesRequestValidator : AbstractValidator<GetInternalFil
             .NotNull()
             .Matches(TestingConstants.ValidE2EFilenamePattern)
             .WithMessage(TestingConstants.FilenameFormatErrorMessage)
-            .Must(x => CtsmFilenameParser.TryParse(x, out CtsmFilename _))
+            .Must(x => CtsmFilenameParser.TryParse(x!, out _))
             .WithMessage(TestingConstants.FilenameFormatErrorMessage);
     }
 }
