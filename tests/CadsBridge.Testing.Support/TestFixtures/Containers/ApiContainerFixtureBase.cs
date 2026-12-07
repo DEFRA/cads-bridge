@@ -172,10 +172,11 @@ public abstract class ApiContainerFixtureBase : IAsyncLifetime
             catch (Exception ex) { error ??= ex; }
         }
 
-        await Safe(() => LocalStackFixture.DisposeAsync());
-        await Safe(() => StsMockFixture.DisposeAsync());
         try { HttpClient?.Dispose(); } catch (Exception ex) { error ??= ex; }
         await Safe(() => ApiContainer?.DisposeAsync() ?? default);
+        await Safe(() => LocalStackFixture.DisposeAsync());
+        await Safe(() => StsMockFixture.DisposeAsync());
+        await Safe(() => OidcMockFixture.DisposeAsync());
         await Safe(() => DockerNetworkHelper.DeleteNetwork(_networkName));
 
         GC.SuppressFinalize(this);
