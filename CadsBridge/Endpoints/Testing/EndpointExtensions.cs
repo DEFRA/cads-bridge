@@ -80,10 +80,8 @@ public static class EndpointExtensions
             return Results.ValidationProblem(validationErrors);
         }
 
-        var (removed, notPresent) = await fileService.DeleteFilesAsync(fileName!, cancellationToken);
+        var result = await fileService.DeleteFilesAsync(fileName!, cancellationToken);
 
-        var response = new DeleteFilesResponse { Filename = fileName, Removed = removed, AlreadyAbsent = [] };
-
-        return Results.Ok(response);
+        return Results.Ok(new DeleteFilesResponse(fileName!, result.Removed));
     }
 }

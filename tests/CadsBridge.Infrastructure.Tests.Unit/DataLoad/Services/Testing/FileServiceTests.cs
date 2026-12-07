@@ -1,5 +1,6 @@
 using Amazon.S3;
 using Amazon.S3.Model;
+using CadsBridge.Infrastructure.DataLoad.Csv.Extensions;
 using CadsBridge.Infrastructure.DataLoad.Services.Testing;
 using CadsBridge.Infrastructure.Encryption;
 using CadsBridge.Infrastructure.Encryption.Configuration;
@@ -25,7 +26,11 @@ public class FileServiceTests
 
     private static string ChunkKey(int chunkNo) => $"{ChunkPrefix}{Stem}-part-{chunkNo:D4}.csv";
 
+    private const string ExternalBucket = "simulated-external-bucket";
+    private const string ExternalKey = $"cads/cts/bulk/{FileName}";
+
     private readonly Mock<IAmazonS3> _s3 = new();
+    private readonly Mock<IAmazonS3> _externalS3 = new();
     private readonly Dictionary<string, byte[]> _objects = [];
 
     private readonly FileEncryptor _encryptor = new(
@@ -212,10 +217,169 @@ public class FileServiceTests
         count.Should().Be(3);
     }
 
-    private FileService CreateSut(bool encryptionEnabled)
+    [Fact]
+    public async Task ListChunksAsync_IgnoresKeysTheSplitterWouldNotWriteForThisFile()
+    {
+        _objects[ChunkKey(1)] = Encode(Chunk(1));
+        SetupListing(Page(ChunkKey(1), $"{ChunkPrefix}other-part-0001.csv", $"{ChunkPrefix}{Stem}-part-1.csv"));
+
+        var sut = CreateSut(encryptionEnabled: false);
+
+        var chunks = await sut.ListChunksAsync(FileName, TestContext.Current.CancellationToken);
+
+        chunks.Select(c => c.Key).Should().Equal(ChunkKey(1));
+    }
+
+    [Fact]
+    public async Task DeleteFilesAsync_RemovesExternalObjectAndOnlyThisFilesParts()
+    {
+        SetupExternalExists(true);
+        SetupListing(Page(ChunkKey(2), ChunkKey(1), $"{ChunkPrefix}unrelated.csv", $"{ChunkPrefix}other-part-0001.csv"));
+
+        var sut = CreateSut(encryptionEnabled: false);
+
+        var result = await sut.DeleteFilesAsync(FileName, TestContext.Current.CancellationToken);
+
+        result.Removed.Should().Equal(ExternalKey, ChunkKey(1), ChunkKey(2));
+
+        _externalS3.Verify(x => x.DeleteObjectAsync(ExternalBucket, ExternalKey, It.IsAny<CancellationToken>()), Times.Once);
+        _s3.Verify(x => x.DeleteObjectAsync(Bucket, ChunkKey(1), It.IsAny<CancellationToken>()), Times.Once);
+        _s3.Verify(x => x.DeleteObjectAsync(Bucket, ChunkKey(2), It.IsAny<CancellationToken>()), Times.Once);
+        _s3.Verify(x => x.DeleteObjectAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+        _s3.Verify(x => x.ListObjectsV2Async(
+            It.Is<ListObjectsV2Request>(r => r.Prefix == ChunkPrefix && r.Delimiter == "/"),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task DeleteFilesAsync_WhenNothingExists_SucceedsWithNothingRemoved()
+    {
+        SetupExternalExists(false);
+        SetupListing(new ListObjectsV2Response { HttpStatusCode = HttpStatusCode.OK });
+
+        var sut = CreateSut(encryptionEnabled: false);
+
+        var result = await sut.DeleteFilesAsync(FileName, TestContext.Current.CancellationToken);
+
+        result.Removed.Should().BeEmpty();
+        _externalS3.Verify(x => x.DeleteObjectAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _s3.Verify(x => x.DeleteObjectAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DeleteFilesAsync_WhenOneDeleteFails_ContinuesAndReportsRemaining_ThenRetryRemovesIt()
+    {
+        SetupExternalExists(true);
+        SetupListing(Page(ChunkKey(1), ChunkKey(2), ChunkKey(3)), Page(ChunkKey(2)));
+        _s3.SetupSequence(x => x.DeleteObjectAsync(Bucket, ChunkKey(2), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new AmazonS3Exception("boom") { StatusCode = HttpStatusCode.InternalServerError })
+            .ReturnsAsync(new DeleteObjectResponse());
+
+        var sut = CreateSut(encryptionEnabled: false);
+
+        var first = await sut.DeleteFilesAsync(FileName, TestContext.Current.CancellationToken);
+
+        first.Removed.Should().Equal(ExternalKey, ChunkKey(1), ChunkKey(3));
+
+        SetupExternalExists(false);
+        var retry = await sut.DeleteFilesAsync(FileName, TestContext.Current.CancellationToken);
+
+        retry.Removed.Should().Equal(ChunkKey(2));
+    }
+
+    [Fact]
+    public async Task DeleteFilesAsync_WhenExternalDeleteFails_ReportsItAsRemaining()
+    {
+        SetupExternalExists(true);
+        SetupListing(Page(ChunkKey(1)));
+        _externalS3.Setup(x => x.DeleteObjectAsync(ExternalBucket, ExternalKey, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new AmazonS3Exception("denied") { StatusCode = HttpStatusCode.Forbidden });
+
+        var sut = CreateSut(encryptionEnabled: false);
+
+        var result = await sut.DeleteFilesAsync(FileName, TestContext.Current.CancellationToken);
+
+        result.Removed.Should().Equal(ChunkKey(1));
+    }
+
+    [Fact]
+    public async Task DeleteFilesAsync_WhenListingFails_Throws_WithoutDeletingAnything()
+    {
+        SetupExternalExists(true);
+        SetupListing(new ListObjectsV2Response { HttpStatusCode = HttpStatusCode.InternalServerError });
+
+        var sut = CreateSut(encryptionEnabled: false);
+
+        var act = () => sut.DeleteFilesAsync(FileName, TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        _externalS3.Verify(x => x.DeleteObjectAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _s3.Verify(x => x.DeleteObjectAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("real-imb-bucket", ExternalBucket)]
+    [InlineData(ExternalBucket, "")]
+    [InlineData(ExternalBucket, "  ")]
+    public async Task DeleteFilesAsync_WhenExternalBucketIsNotTheSimulatedBucket_Refuses_WithoutCallingS3(
+        string externalBucketName, string simulatedBucketName)
+    {
+        var sut = CreateSut(encryptionEnabled: false, externalBucketName, simulatedBucketName);
+
+        var act = () => sut.DeleteFilesAsync(FileName, TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("Refusing to delete*");
+        _s3.VerifyNoOtherCalls();
+        _externalS3.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData("CTSM_UKV_PROD_BULK_123456_1_CT_REGISTERED_MOVEMENTS_2026-02-22-074603.csv")]
+    [InlineData($"cads/cts/bulk/{FileName}")]
+    [InlineData($"{Stem}/../{FileName}")]
+    public async Task DeleteFilesAsync_WithNonE2eFileName_ThrowsFormatException_WithoutCallingS3(string fileName)
+    {
+        var sut = CreateSut(encryptionEnabled: false);
+
+        var act = () => sut.DeleteFilesAsync(fileName, TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<FormatException>();
+        _s3.VerifyNoOtherCalls();
+        _externalS3.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData(FileName, $"cads/cts/bulk/{FileName}", $"import/cts/bulk/{FileName}")]
+    [InlineData("CTSM_CADS_ETE_DELTA_00002_001_CT_LOCATIONS_2026-07-28-094638.csv",
+        "cads/cts/daily/CTSM_CADS_ETE_DELTA_00002_001_CT_LOCATIONS_2026-07-28-094638.csv",
+        "import/cts/daily/CTSM_CADS_ETE_DELTA_00002_001_CT_LOCATIONS_2026-07-28-094638.csv")]
+    public void ResolveKeys_UsesTheBridgesLayout(string fileName, string externalKey, string internalSourceKey)
+    {
+        var keys = FileService.ResolveKeys(fileName);
+
+        keys.ExternalKey.Should().Be(externalKey);
+        keys.InternalSourceKey.Should().Be(internalSourceKey);
+        keys.PartKey(7).Should().Be(internalSourceKey.FormatSplitFileTargetKey(7));
+    }
+
+    private void SetupExternalExists(bool exists)
+    {
+        var setup = _externalS3.Setup(x => x.GetObjectMetadataAsync(ExternalBucket, ExternalKey, It.IsAny<CancellationToken>()));
+        if (exists)
+        {
+            setup.ReturnsAsync(new GetObjectMetadataResponse { HttpStatusCode = HttpStatusCode.OK });
+        }
+        else
+        {
+            setup.ThrowsAsync(new AmazonS3Exception("Not Found") { StatusCode = HttpStatusCode.NotFound });
+        }
+    }
+
+    private FileService CreateSut(bool encryptionEnabled, string externalBucketName = ExternalBucket, string simulatedBucketName = ExternalBucket)
     {
         var factory = new S3ClientFactory();
         factory.RegisterMockClient<InternalStorageClient>(Bucket, _s3.Object);
+        factory.RegisterMockClient<ExternalStorageClient>(externalBucketName, _externalS3.Object);
 
         var options = Options.Create(new EncryptionConfig
         {

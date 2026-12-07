@@ -27,14 +27,14 @@ public class FileService(
     ILogger<FileService> logger) : IFileService
 {
     private const string DataRecordPrefix = "D|";
-    private static readonly Regex s_chunkNumberPattern = new(@"-part-(?<chunkNumber>\d{1,9})\.csv$",  RegexOptions.CultureInvariant);
+    private static readonly Regex s_chunkNumberPattern = new(@"-part-(?<chunkNumber>\d{1,9})\.csv$", RegexOptions.CultureInvariant);
 
     public async Task<IReadOnlyList<InternalFileChunk>> ListChunksAsync(string fileName, CancellationToken cancellationToken = default)
     {
-        var folder = GetPartsFolder(fileName);
+        var keys = ResolveKeys(fileName);
         var clientInfo = s3ClientFactory.GetClientInfo<InternalStorageClient>();
 
-        var parts = await ListPartsAsync(clientInfo, folder, cancellationToken);
+        var parts = await ListPartsAsync(clientInfo, keys, cancellationToken);
 
         var chunks = new List<InternalFileChunk>(parts.Count);
         foreach (var (chunkNo, s3Object) in parts.OrderBy(p => p.ChunkNo))
@@ -53,12 +53,32 @@ public class FileService(
         return chunks;
     }
 
-    public Task<DeleteFilesResult> DeleteFilesAsync(string fileName, CancellationToken cancellationToken = default)
+    public async Task<DeleteFilesResult> DeleteFilesAsync(string fileName, CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException();
+        var keys = ResolveKeys(fileName);
+        var externalClient = s3ClientFactory.GetClientInfo<ExternalStorageClient>();
+        var internalClient = s3ClientFactory.GetClientInfo<InternalStorageClient>();
+
+        var parts = await ListPartsAsync(internalClient, keys, cancellationToken);
+
+        var (externalFile, externalFileDeleted) = await DeleteObjectAsync(externalClient, keys.ExternalKey, cancellationToken);
+
+        var deleteTasks = await Task.WhenAll(parts.Select(x => DeleteObjectAsync(internalClient, x.Object.Key, cancellationToken)));
+        var removedInternalFiles = deleteTasks.Where(x => x.Removed).Select(x => x.Filename).ToList();
+
+        var removedFiles = new List<string>();
+
+        if(externalFileDeleted)
+            removedFiles.Add(externalFile!);
+
+        removedFiles.AddRange(removedInternalFiles!);
+
+        return new DeleteFilesResult(fileName, removedFiles);
     }
 
-    internal static string GetPartsFolder(string fileName)
+    internal static string GetPartsFolder(string fileName) => ResolveKeys(fileName).PartsFolder;
+
+    internal static EteFileKeys ResolveKeys(string fileName)
     {
         if (!CtsmFilenameParser.TryParse(fileName, out var parsed) || parsed is null || !TestingConstants.ValidE2EFilenamePattern.IsMatch(fileName))
         {
@@ -66,9 +86,37 @@ public class FileService(
         }
 
         var info = MapDataSourceInfo(fileName, parsed);
-        var firstPartKey = $"{info.DestinationPrefix}/{fileName}".FormatSplitFileTargetKey();
-        var finalPathSeparatorIndex = firstPartKey.LastIndexOf('/') + 1;
-        return firstPartKey[..finalPathSeparatorIndex];
+        var internalSourceKey = $"{info.DestinationPrefix}/{fileName}";
+        var firstPartKey = internalSourceKey.FormatSplitFileTargetKey();
+
+        var keys = new EteFileKeys(
+            ExternalKey: $"{info.Prefix}/{fileName}",
+            InternalSourceKey: internalSourceKey,
+            PartsFolder: firstPartKey[..(firstPartKey.LastIndexOf('/') + 1)]);
+
+        return keys;
+    }
+
+    internal sealed record EteFileKeys(string ExternalKey, string InternalSourceKey, string PartsFolder)
+    {
+        public string PartKey(int chunkNo) => InternalSourceKey.FormatSplitFileTargetKey(chunkNo);
+    }
+
+    private async Task<(string? Filename, bool Removed)> DeleteObjectAsync(
+        S3ClientFactory.ClientInfo clientInfo,
+        string key,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await clientInfo.Client.DeleteObjectAsync(clientInfo.BucketName, key, cancellationToken);
+            return (key, true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Failed to delete test object {Key} from {BucketName}", key, clientInfo.BucketName);
+            return (null, false);
+        }
     }
 
     private static DataSourceTypeInfoAttribute MapDataSourceInfo(string fileName, CtsmFilename parsed)
@@ -83,16 +131,12 @@ public class FileService(
 
     private static async Task<List<(int ChunkNo, S3Object Object)>> ListPartsAsync(
         S3ClientFactory.ClientInfo clientInfo,
-        string folder,
+        EteFileKeys keys,
         CancellationToken cancellationToken)
     {
+        var folder = keys.PartsFolder;
         var result = new List<(int, S3Object)>();
-        var request = new ListObjectsV2Request
-        {
-            BucketName = clientInfo.BucketName,
-            Prefix = folder,
-            Delimiter = "/"
-        };
+        var request = new ListObjectsV2Request { BucketName = clientInfo.BucketName, Prefix = folder, Delimiter = "/" };
 
         ListObjectsV2Response response;
 
@@ -102,13 +146,12 @@ public class FileService(
 
             if (response.HttpStatusCode != HttpStatusCode.OK)
             {
-                throw new InvalidOperationException(
-                    $"Failed to list '{folder}'. StatusCode: {response.HttpStatusCode}");
+                throw new InvalidOperationException($"Failed to list '{folder}'. StatusCode: {response.HttpStatusCode}");
             }
 
             foreach (var s3Object in response.S3Objects ?? [])
             {
-                if (TryGetChunkNumber(s3Object.Key, out var chunkNumber))
+                if (TryGetChunkNumber(s3Object.Key, out var chunkNumber) && string.Equals(s3Object.Key, keys.PartKey(chunkNumber), StringComparison.Ordinal))
                 {
                     result.Add((chunkNumber, s3Object));
                 }
