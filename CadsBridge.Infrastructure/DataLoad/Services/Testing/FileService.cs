@@ -1,3 +1,4 @@
+using Amazon.S3;
 using Amazon.S3.Model;
 using CadsBridge.Application.DataLoad.Scanning;
 using CadsBridge.Application.DataLoad.Services.Testing;
@@ -61,15 +62,18 @@ public class FileService(
 
         var parts = await ListPartsAsync(internalClient, keys, cancellationToken);
 
-        var (externalFile, externalFileDeleted) = await DeleteObjectAsync(externalClient, keys.ExternalKey, cancellationToken);
-
-        var deleteTasks = await Task.WhenAll(parts.Select(x => DeleteObjectAsync(internalClient, x.Object.Key, cancellationToken)));
-        var removedInternalFiles = deleteTasks.Where(x => x.Removed).Select(x => x.Filename).ToList();
-
         var removedFiles = new List<string>();
 
-        if (externalFileDeleted)
-            removedFiles.Add(externalFile!);
+        if (await ObjectExistsAsync(externalClient, keys.ExternalKey, cancellationToken))
+        {
+            var (externalFile, externalFileDeleted) = await DeleteObjectAsync(externalClient, keys.ExternalKey, cancellationToken);
+
+            if (externalFileDeleted)
+                removedFiles.Add(externalFile!);
+        }
+
+        var deleteTasks = await Task.WhenAll(parts.OrderBy(x => x.ChunkNo).Select(x => DeleteObjectAsync(internalClient, x.Object.Key, cancellationToken)));
+        var removedInternalFiles = deleteTasks.Where(x => x.Removed).Select(x => x.Filename).ToList();
 
         removedFiles.AddRange(removedInternalFiles!);
 
@@ -116,6 +120,27 @@ public class FileService(
         {
             logger.LogError(ex, "Failed to delete test object {Key} from {BucketName}", key, clientInfo.BucketName);
             return (null, false);
+        }
+    }
+
+    private async Task<bool> ObjectExistsAsync(
+        S3ClientFactory.ClientInfo clientInfo,
+        string key,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var response = await clientInfo.Client.GetObjectMetadataAsync(clientInfo.BucketName, key, cancellationToken);
+            return response.HttpStatusCode == HttpStatusCode.OK;
+        }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return false;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Failed to check whether test object {Key} exists in {BucketName}", key, clientInfo.BucketName);
+            return false;
         }
     }
 

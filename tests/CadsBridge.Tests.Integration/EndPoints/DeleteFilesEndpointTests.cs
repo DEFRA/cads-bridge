@@ -200,7 +200,7 @@ public class DeleteFilesEndpointTests(ApiContainerFixture apiContainerFixture)
         upload.StatusCode.Should().Be(HttpStatusCode.Created);
 
         var import = await client.PostAsync(
-            "import",
+            "api/v1/import",
             HttpContentUtility.CreateApplicationJsonAsStringContent(
                 new CsvDataFileImportRequest([new CsvDataFileImportRequestItem($"cads/cts/bulk/{fileName}")])),
             TestContext.Current.CancellationToken);

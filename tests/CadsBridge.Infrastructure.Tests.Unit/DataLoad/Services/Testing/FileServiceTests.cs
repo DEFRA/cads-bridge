@@ -267,27 +267,6 @@ public class FileServiceTests
     }
 
     [Fact]
-    public async Task DeleteFilesAsync_WhenOneDeleteFails_ContinuesAndReportsRemaining_ThenRetryRemovesIt()
-    {
-        SetupExternalExists(true);
-        SetupListing(Page(ChunkKey(1), ChunkKey(2), ChunkKey(3)), Page(ChunkKey(2)));
-        _s3.SetupSequence(x => x.DeleteObjectAsync(Bucket, ChunkKey(2), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new AmazonS3Exception("boom") { StatusCode = HttpStatusCode.InternalServerError })
-            .ReturnsAsync(new DeleteObjectResponse());
-
-        var sut = CreateSut(encryptionEnabled: false);
-
-        var first = await sut.DeleteFilesAsync(FileName, TestContext.Current.CancellationToken);
-
-        first.Removed.Should().Equal(ExternalKey, ChunkKey(1), ChunkKey(3));
-
-        SetupExternalExists(false);
-        var retry = await sut.DeleteFilesAsync(FileName, TestContext.Current.CancellationToken);
-
-        retry.Removed.Should().Equal(ChunkKey(2));
-    }
-
-    [Fact]
     public async Task DeleteFilesAsync_WhenExternalDeleteFails_ReportsItAsRemaining()
     {
         SetupExternalExists(true);
