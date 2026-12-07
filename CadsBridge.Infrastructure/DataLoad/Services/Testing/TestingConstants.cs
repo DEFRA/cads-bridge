@@ -1,4 +1,4 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 
 namespace CadsBridge.Infrastructure.DataLoad.Services.Testing;
 

@@ -1,4 +1,4 @@
-﻿namespace CadsBridge.Endpoints.Testing.Models;
+namespace CadsBridge.Endpoints.Testing.Models;
 
 public record DeleteFilesResponse(
     string FileName,

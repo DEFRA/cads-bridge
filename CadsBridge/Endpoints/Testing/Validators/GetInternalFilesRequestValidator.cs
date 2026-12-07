@@ -1,4 +1,4 @@
-﻿using CadsBridge.Endpoints.Testing.Models;
+using CadsBridge.Endpoints.Testing.Models;
 using CadsBridge.Infrastructure.DataLoad.Services.Testing;
 using CadsBridge.Infrastructure.DataLoad.Sources.Parsers;
 using FluentValidation;

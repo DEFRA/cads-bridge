@@ -68,7 +68,7 @@ public class FileService(
 
         var removedFiles = new List<string>();
 
-        if(externalFileDeleted)
+        if (externalFileDeleted)
             removedFiles.Add(externalFile!);
 
         removedFiles.AddRange(removedInternalFiles!);
