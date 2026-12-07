@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using CadsBridge.Application.Identity;
 using CadsBridge.Application.Setup;
 using CadsBridge.Infrastructure.Authentication.Configuration;
@@ -11,6 +12,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 
@@ -32,6 +34,49 @@ public static class ServiceCollectionExtensions
                     opts.JsonSerializerOptions.Converters.Add(converter);
                 }
             });
+
+        // Api versioning and OpenAPI configuration
+        _ = services.AddApiVersioning(options =>
+        {
+            options.AssumeDefaultVersionWhenUnspecified = true;
+            options.ReportApiVersions = true;
+            options.ApiVersionReader = new UrlSegmentApiVersionReader();
+        })
+        .AddMvc()
+        .AddApiExplorer(options =>
+        {
+            options.GroupNameFormat = "'v'VVV";
+            options.SubstituteApiVersionInUrl = true;
+        })
+        .AddOpenApi(options =>
+        {
+            options.Document.AddDocumentTransformer((document, context, cancellationToken) =>
+            {
+                document.Components ??= new OpenApiComponents();
+                document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+
+                document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+                {
+                    Name = "Authorization",
+                    In = ParameterLocation.Header,
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "bearer",
+                    BearerFormat = "JWT",
+                    Description = "JWT Authorization header using the Bearer scheme"
+                };
+
+                document.Components.SecuritySchemes["Basic"] = new OpenApiSecurityScheme
+                {
+                    Name = "Authorization",
+                    In = ParameterLocation.Header,
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "basic",
+                    Description = "Basic authentication header"
+                };
+
+                return Task.CompletedTask;
+            });
+        });
 
         // Minimal API endpoints use these options, not the MVC ones above.
         // Strict casing so only the camelCase contract (e.g. fileName) binds.
