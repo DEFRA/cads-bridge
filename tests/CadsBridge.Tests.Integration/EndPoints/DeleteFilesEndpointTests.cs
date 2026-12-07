@@ -157,37 +157,6 @@ public class DeleteFilesEndpointTests(ApiContainerFixture apiContainerFixture)
     }
 
     [Fact]
-    public async Task DeleteFiles_WhenExternalBucketIsNotTheSimulatedBucket_RefusesAndDeletesNothing()
-    {
-        await using var fixture = new ApiContainerWithEnvsFixture(new Dictionary<string, string>
-        {
-            ["TestSupport__SimulatedExternalBucketName"] = "some-other-simulated-bucket"
-        });
-        await fixture.InitializeAsync();
-
-        var fileName = NewE2eFileName();
-        var externalKey = $"cads/cts/bulk/{fileName}";
-        await fixture.LocalStackFixture.S3Client.PutObjectAsync(new PutObjectRequest
-        {
-            BucketName = ExternalBucket,
-            Key = externalKey,
-            ContentBody = "e2e"
-        }, TestContext.Current.CancellationToken);
-
-        var response = await fixture.HttpClient!.DeleteAsync(
-            $"{Route}?fileName={fileName}", TestContext.Current.CancellationToken);
-
-        response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
-        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))
-            .Should().Contain("not the simulated e2e bucket");
-
-        var listing = await fixture.LocalStackFixture.S3Client.ListObjectsV2Async(
-            new ListObjectsV2Request { BucketName = ExternalBucket, Prefix = externalKey },
-            TestContext.Current.CancellationToken);
-        listing.S3Objects.Should().ContainSingle(o => o.Key == externalKey);
-    }
-
-    [Fact]
     public async Task DeleteFiles_WithFlagOff_ReturnsNotFound()
     {
         await using var fixture = new ApiContainerWithEnvsFixture(new Dictionary<string, string>

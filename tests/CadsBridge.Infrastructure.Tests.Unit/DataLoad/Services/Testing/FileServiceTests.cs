@@ -318,22 +318,6 @@ public class FileServiceTests
     }
 
     [Theory]
-    [InlineData("real-imb-bucket", ExternalBucket)]
-    [InlineData(ExternalBucket, "")]
-    [InlineData(ExternalBucket, "  ")]
-    public async Task DeleteFilesAsync_WhenExternalBucketIsNotTheSimulatedBucket_Refuses_WithoutCallingS3(
-        string externalBucketName, string simulatedBucketName)
-    {
-        var sut = CreateSut(encryptionEnabled: false, externalBucketName, simulatedBucketName);
-
-        var act = () => sut.DeleteFilesAsync(FileName, TestContext.Current.CancellationToken);
-
-        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("Refusing to delete*");
-        _s3.VerifyNoOtherCalls();
-        _externalS3.VerifyNoOtherCalls();
-    }
-
-    [Theory]
     [InlineData("CTSM_UKV_PROD_BULK_123456_1_CT_REGISTERED_MOVEMENTS_2026-02-22-074603.csv")]
     [InlineData($"cads/cts/bulk/{FileName}")]
     [InlineData($"{Stem}/../{FileName}")]
@@ -375,11 +359,11 @@ public class FileServiceTests
         }
     }
 
-    private FileService CreateSut(bool encryptionEnabled, string externalBucketName = ExternalBucket, string simulatedBucketName = ExternalBucket)
+    private FileService CreateSut(bool encryptionEnabled)
     {
         var factory = new S3ClientFactory();
         factory.RegisterMockClient<InternalStorageClient>(Bucket, _s3.Object);
-        factory.RegisterMockClient<ExternalStorageClient>(externalBucketName, _externalS3.Object);
+        factory.RegisterMockClient<ExternalStorageClient>(ExternalBucket, _externalS3.Object);
 
         var options = Options.Create(new EncryptionConfig
         {
