@@ -110,6 +110,8 @@ QUARTZ_BULK_ENABLED=true|false
 QUARTZ_DELTA_ENABLED=true|false
 ```
 
+**Delta file layout:** the provider delivers delta files into date folders, `cads/cts/daily/<yyyy-MM-dd>/<file>` (UTC delivery date). The delta scan lists only the last `DataLoad__DeltaScanLookbackDays` date folders (default `2`: today and yesterday) and never the flat `cads/cts/daily/` folder. Bulk files stay in `cads/cts/bulk/`.
+
 ### Running the Application
 
 The backend now uses a unified orchestration script found in the `cads-data-service`:

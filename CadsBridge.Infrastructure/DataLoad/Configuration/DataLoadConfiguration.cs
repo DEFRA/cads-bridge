@@ -11,4 +11,5 @@ public class DataLoadConfiguration
     public int RetryDelayBase { get; set; } = 500;
     public int MaxParallelDownloads { get; set; } = 4;
     public int MarkFailedTimeoutSeconds { get; set; } = 10;
+    public int DeltaScanLookbackDays { get; set; } = 2;
 }
