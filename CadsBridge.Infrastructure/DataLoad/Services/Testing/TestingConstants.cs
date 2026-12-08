@@ -2,8 +2,10 @@ using System.Text.RegularExpressions;
 
 namespace CadsBridge.Infrastructure.DataLoad.Services.Testing;
 
-public static class TestingConstants
+public static partial class TestingConstants
 {
-    public static readonly Regex ValidE2EFilenamePattern = new(@"^CTSM_CADS_ETE_[a-zA-Z0-9\-_]+\.(csv|CSV)$", RegexOptions.CultureInvariant);
-    public static string FilenameFormatErrorMessage = "Must be a valid ETE CTSM filename";
+    [GeneratedRegex(@"^CTSM_CADS_ETE_[a-zA-Z0-9\-_]+\.(csv|CSV)$", RegexOptions.CultureInvariant, 1000)]
+    public static partial Regex ValidE2EFilenamePattern();
+
+    public const string FilenameFormatErrorMessage = "Must be a valid ETE CTSM filename";
 }
