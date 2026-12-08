@@ -1,7 +1,7 @@
 using CadsBridge.Core.Correlation;
-using CadsBridge.Endpoints;
+using CadsBridge.Endpoints.Import;
 using CadsBridge.Endpoints.SqsAdmin;
-using CadsBridge.Endpoints.Testing;
+using CadsBridge.Endpoints.TestSupport;
 using CadsBridge.Infrastructure.Authentication.Configuration;
 using CadsBridge.Middleware;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -83,14 +83,14 @@ public static class WebApplicationExtensions
             }
         }).RequireAuthorization(AuthenticationConstants.DefaultPolicy);
 
-        app.CreateEndpoints();
+        app.CreateCsvImportEndpoints();
 
-        if (configuration.GetValue<bool>("EnableTestSupportEndpoints", false))
+        if (configuration.GetValue("EnableTestSupportEndpoints", false))
         {
             app.CreateTestSupportEndpoints();
         }
 
-        if (configuration.GetValue<bool>("EnableAdminEndpoints", false))
+        if (configuration.GetValue("EnableAdminEndpoints", false))
         {
             app.CreateSqsAdminEndpoints();
         }

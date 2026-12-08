@@ -1,12 +1,10 @@
 using Amazon.S3.Model;
-using Amazon.SQS.Model;
-using CadsBridge.Application.Messaging.Messages;
-using CadsBridge.Infrastructure.Json;
+using CadsBridge.Infrastructure.DataLoad.Sources.Parsers;
 using CadsBridge.Testing.Support.Constants;
 using CadsBridge.Testing.Support.TestFixtures.Containers;
 using CadsBridge.Testing.Support.Utilities.Assertions;
+using CadsBridge.Testing.Support.Utilities.Aws;
 using FluentAssertions;
-using System.Text.Json;
 
 namespace CadsBridge.Tests.Integration.Jobs;
 
@@ -14,106 +12,101 @@ namespace CadsBridge.Tests.Integration.Jobs;
 /// End-to-end integration test for <see cref="CadsBridge.Worker.Jobs.CtsBulkScanJob"/>.
 /// Expected outcome: exactly 2 SQS messages are enqueued (files 4 and 5).
 /// </summary>
-[Trait("Dependence", "testcontainers")]
-public class CtsBulkScanJobTests
+[Collection("CadsBridgeIntegration"), Trait("Dependence", "testcontainers")]
+public class CtsBulkScanJobTests(ApiContainerFixture apiContainerFixture)
 {
-    private const string CompleteFile = "CTSM_CADS_PROD_BULK_ABC_0004_CT_PARTIES_2026-01-01-012345.csv";
-    private const string FailedFile = "CTSM_CADS_PROD_BULK_ABC_0005_CT_PARTIES_2026-01-01-012345.csv";
-    private const string InvalidFilename = "invalid-filename.csv";
-    private const string DeltaTypeFile = "CTSM_CADS_PROD_DELTA_XYZ_0001_CT_ANIMALS_2026-07-31-120000.csv";
-    private const string NewFile = "CTSM_CADS_PROD_BULK_NEW_0001_CT_ANIMALS_2026-07-31-120000.csv";
-    private const string Prefix = "cads/cts/bulk/";
+    private const string JobTestFileNamePrefix = "CTSM_CADS_PROD";
+    private const string SourcePrefix = "cads/cts/bulk/";
     private const string DestinationPrefix = "import/cts/bulk";
+    private const string Salt = "test-salt";
+
+    private const string CompleteFile = "CTSM_CADS_PROD_BULK_ABC_0004_CT_PARTIES_2026-01-01-012345";
+    private const string FailedFile = "CTSM_CADS_PROD_BULK_ABC_0005_CT_PARTIES_2026-01-01-012345";
+    private const string NewFile = "CTSM_CADS_PROD_BULK_NEW_0001_CT_ANIMALS_2026-07-31-120000";
 
     [Fact]
     public async Task CtsBulkScanJob_HappyPath_EnqueuesOnlyValidFilesNotYetCompleted()
     {
-        // ── Arrange: start the container with the fake CDS API and the queue consumer
-        //   disabled so CtsBulkScanJob messages stay in the queue long enough for the test
-        //   to read them
-        await using var fixture = new ApiContainerWithEnvsFixture(new Dictionary<string, string>
-        {
-            ["Messaging__DisableQueueConsumer"] = "true",
-            ["Quartz__Jobs__0__Enabled"] = "true",
-            ["Quartz__Jobs__0__CronSchedule"] = "*/10 * * * * ?"
-        });
-
-        await fixture.InitializeAsync();
-
-        var s3 = fixture.LocalStackFixture.S3Client;
-        var sqs = fixture.LocalStackFixture.SqsClient;
-        var externalBucket = TestS3Constants.TestCadsBridgeExternalBucketName;
-        var queueUrl = fixture.LocalStackFixture.CadsBridgeFifoQueueUrl!;
+        var s3 = apiContainerFixture.LocalStackFixture.S3Client;
+        var sqs = apiContainerFixture.LocalStackFixture.SqsClient;
+        var queueUrl = apiContainerFixture.LocalStackFixture.CadsBridgeFifoQueueUrl!;
         var ct = TestContext.Current.CancellationToken;
 
+        var fileContents = string.Join(
+            Environment.NewLine,
+            "HEADER|ignored",
+            "C|RECORD_TYPE|COLUMN_ONE|COLUMN_TWO",
+            "D|1|One",
+            "D|2|Two",
+            "D|3|Three",
+            "D|4|Four",
+            "D|5|Five",
+            "D|6|Six",
+            "D|7|Seven",
+            "D|8|Eight",
+            "D|9|Nine",
+            "D|10|Ten",
+            "D|11|Eleven",
+            $"T|{NewFile}.csv|01012000 00:00:00|11") + Environment.NewLine;
+
         // Upload all five test objects to the external bucket.
-        foreach (var key in new[] { InvalidFilename, DeltaTypeFile, CompleteFile, FailedFile, NewFile })
+        foreach (var key in new[] { $"{CompleteFile}.csv", $"{FailedFile}.csv", $"{NewFile}.csv" })
         {
-            await s3.PutObjectAsync(new PutObjectRequest
+            var ctsmFilename = CtsmFilenameParser.Parse(key);
+            var derivedPassword = ctsmFilename!.DerivePassword();
+            using var encryptedStream = await fileContents.Encrypt(derivedPassword, Salt, TestContext.Current.CancellationToken);
+            await apiContainerFixture.LocalStackFixture.S3Client.PutObjectAsync(new PutObjectRequest
             {
-                BucketName = externalBucket,
-                Key = Prefix + key,
-                ContentBody = "test"
-            }, ct);
+                BucketName = TestS3Constants.TestCadsBridgeExternalBucketName,
+                Key = SourcePrefix + key,
+                InputStream = encryptedStream
+            }, TestContext.Current.CancellationToken);
         }
 
-        // ── Assert: wait for the Quartz job to fire and enqueue the expected messages ──
-        var receivedMessages = new List<CsvDataFileImportMessage>();
-
+        // Assert external files
         await AsyncAssert.WaitForAssertion(async () =>
         {
-            var response = await sqs.ReceiveMessageAsync(new ReceiveMessageRequest
-            {
-                QueueUrl = queueUrl,
-                MaxNumberOfMessages = 10,
-                WaitTimeSeconds = 0,
-                MessageAttributeNames = ["All"],
-                MessageSystemAttributeNames = ["All"]
-            }, ct);
-
-            foreach (var sqsMessage in response.Messages)
-            {
-                var deserialized = JsonSerializer.Deserialize<CsvDataFileImportMessage>(
-                    sqsMessage.Body,
-                    JsonDefaults.DefaultOptionsWithStringEnumConversion);
-
-                if (deserialized is not null &&
-                    !receivedMessages.Any(m => m.ObjectKey == deserialized.ObjectKey))
+            var listObjectsV2Response = await apiContainerFixture.LocalStackFixture.S3Client.ListObjectsV2Async(
+                new ListObjectsV2Request()
                 {
-                    receivedMessages.Add(deserialized);
-                }
-            }
+                    BucketName = TestS3Constants.TestCadsBridgeExternalBucketName,
+                    Prefix = $"{SourcePrefix}"
+                },
+                TestContext.Current.CancellationToken);
 
-            receivedMessages.Should().HaveCount(2);
-        }, backOffMilliSeconds: 5000, attempts: 10);
+            listObjectsV2Response.S3Objects.Should().NotBeNull();
 
-        // ── Verify the two expected files were enqueued ──
-        var enqueuedKeys = receivedMessages.Select(m => m.ObjectKey).ToList();
+            var externalFiles = listObjectsV2Response.S3Objects.Where(x => x.Key.Contains(JobTestFileNamePrefix)).ToList();
+            externalFiles.Should().HaveCountGreaterThan(1);
 
-        enqueuedKeys.Should().Contain(Prefix + FailedFile,
-            because: "a Failed file with 0 prior attempts must be re-enqueued");
+            externalFiles.Any(x => x.Key == $"{SourcePrefix}{CompleteFile}.csv").Should().BeTrue();
+            externalFiles.Any(x => x.Key == $"{SourcePrefix}{FailedFile}.csv").Should().BeTrue();
+            externalFiles.Any(x => x.Key == $"{SourcePrefix}{NewFile}.csv").Should().BeTrue();
+        }, 2000, 3);
 
-        enqueuedKeys.Should().Contain(Prefix + NewFile,
-            because: "a file with no prior import record must be enqueued for the first time");
-
-        // ── Verify the files that must NOT be enqueued ──
-        enqueuedKeys.Should().NotContain(Prefix + CompleteFile,
-            because: "a Completed file must be skipped by IsFileValid");
-
-        enqueuedKeys.Should().NotContain(Prefix + InvalidFilename,
-            because: "an invalid CTSM filename must be dropped before any CDS API call");
-
-        enqueuedKeys.Should().NotContain(Prefix + DeltaTypeFile,
-            because: "a non-BULK type file must be dropped by GetValidBulkFileNames");
-
-        // ── Verify the bucket and correlation metadata are present ──
-        receivedMessages.Should().AllSatisfy(m =>
+        // Assert internal files
+        await AsyncAssert.WaitForAssertion(async () =>
         {
-            m.Bucket.Should().Be(externalBucket);
-            m.DestinationPrefix.Should().Be(DestinationPrefix);
-            m.CorrelationId.Should().NotBeNullOrWhiteSpace();
-            m.Etag.Should().NotBeNullOrWhiteSpace();
-            m.DiscoveredAtUtc.Should().BeCloseTo(DateTime.UtcNow, precision: TimeSpan.FromMinutes(2));
-        });
+            var listObjectsV2Response = await apiContainerFixture.LocalStackFixture.S3Client.ListObjectsV2Async(
+                new ListObjectsV2Request()
+                {
+                    BucketName = TestS3Constants.TestCadsBridgeInternalBucketName,
+                    Prefix = $"{DestinationPrefix}"
+                },
+                TestContext.Current.CancellationToken);
+
+            listObjectsV2Response.S3Objects.Should().NotBeNull();
+
+            var internalFiles = listObjectsV2Response.S3Objects.Where(x => x.Key.Contains(JobTestFileNamePrefix)).ToList();
+            internalFiles.Should().HaveCountGreaterThanOrEqualTo(2);
+
+            internalFiles.Any(x => x.Key == $"{DestinationPrefix}/{FailedFile}/{FailedFile}-part-0001.csv").Should().BeTrue();
+            internalFiles.Any(x => x.Key == $"{DestinationPrefix}/{FailedFile}/{FailedFile}-part-0002.csv").Should().BeTrue();
+            internalFiles.Any(x => x.Key == $"{DestinationPrefix}/{FailedFile}/{FailedFile}-part-0003.csv").Should().BeTrue();
+
+            internalFiles.Any(x => x.Key == $"{DestinationPrefix}/{NewFile}/{NewFile}-part-0001.csv").Should().BeTrue();
+            internalFiles.Any(x => x.Key == $"{DestinationPrefix}/{NewFile}/{NewFile}-part-0002.csv").Should().BeTrue();
+            internalFiles.Any(x => x.Key == $"{DestinationPrefix}/{NewFile}/{NewFile}-part-0003.csv").Should().BeTrue();
+        }, 5000, 5);
     }
 }

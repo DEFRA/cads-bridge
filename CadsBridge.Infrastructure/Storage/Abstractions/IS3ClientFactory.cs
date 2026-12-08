@@ -1,4 +1,5 @@
 using Amazon.S3;
+using CadsBridge.Application.Storage.Abstractions;
 using CadsBridge.Infrastructure.Storage.Factories;
 
 namespace CadsBridge.Infrastructure.Storage.Abstractions;

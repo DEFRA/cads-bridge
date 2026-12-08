@@ -98,12 +98,42 @@ public abstract class WebAppFactoryBase<TStart>(
         });
     }
 
-    public void OverrideSingleton<T>(T service) where T : class
+    public void OverrideServiceAsSingleton<T>(T implementation) where T : class
     {
-        _serviceOverrides.Add(x =>
+        _serviceOverrides.Add(services =>
         {
-            x.RemoveAll<T>();
-            x.AddSingleton<T>(service);
+            services.RemoveAll<T>();
+            services.AddSingleton(implementation);
+        });
+    }
+
+    public void OverrideServiceAsTransient<T, TH>()
+        where T : class
+        where TH : class, T
+    {
+        _serviceOverrides.Add(services =>
+        {
+            services.RemoveAll<T>();
+            services.AddTransient<T, TH>();
+        });
+    }
+
+    public void OverrideServiceAsTransient<T>(T instance)
+        where T : class
+    {
+        _serviceOverrides.Add(services =>
+        {
+            services.RemoveAll<T>();
+            services.AddTransient(_ => instance);
+        });
+    }
+
+    public void OverrideServiceAsScoped<T>(T implementation) where T : class
+    {
+        _serviceOverrides.Add(services =>
+        {
+            services.RemoveAll<T>();
+            services.AddScoped(_ => implementation);
         });
     }
 

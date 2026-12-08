@@ -1,6 +1,7 @@
 using Amazon.S3;
 using Amazon.S3.Model;
 using CadsBridge.Application.DataLoad.Services;
+using CadsBridge.Application.Storage.Abstractions;
 using CadsBridge.Core.Exceptions;
 using CadsBridge.Infrastructure.Storage.Abstractions;
 using Microsoft.Extensions.Logging;

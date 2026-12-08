@@ -4,6 +4,7 @@ using CadsBridge.Application.Messaging.Clients;
 using CadsBridge.Application.Messaging.Messages;
 using CadsBridge.Application.Messaging.Models;
 using CadsBridge.Application.Messaging.Publishers;
+using CadsBridge.Application.Storage.Abstractions;
 using CadsBridge.Core.ApiClients;
 using CadsBridge.Core.Ids;
 using CadsBridge.Infrastructure.ApiClients.Contracts;
