@@ -18,12 +18,11 @@ namespace CadsBridge.Tests.Integration.Endpoints.TestSupport;
 [Collection("CadsBridgeIntegration"), Trait("Dependence", "testcontainers")]
 public class CreateTestFileEndpointTests(ApiContainerFixture apiContainerFixture)
 {
-    private const string FileName = "CTSM_CADS_TEST_FULL_BATCH1_MYTABLE_2026-07-10-120000.csv";
-
     [Fact]
     public async Task CreateTestFile_WithValidRequest_UploadsFileToExternalS3Bucket()
     {
-        var request = new CreateTestFileRequest(FileName, "some test file content", DataSourceType.CtsBulk);
+        var fileName = $"CTSM_CADS_PROD_BULK_ABC_0004_CT_PARTIES_2026-07-10-{new Random().Next(100000, 999999)}.csv";
+        var request = new CreateTestFileRequest(fileName, "some test file content", DataSourceType.CtsBulk);
         var content = HttpContentUtility.CreateApplicationJsonAsStringContent(request);
 
         // Act
@@ -37,10 +36,11 @@ public class CreateTestFileEndpointTests(ApiContainerFixture apiContainerFixture
         var uploadResponse = JsonSerializer.Deserialize<CreateTestFileResponse>(responseBody, JsonDefaults.DefaultOptions);
 
         uploadResponse.Should().NotBeNull();
-        uploadResponse!.FileName.Should().Be(FileName);
+        uploadResponse!.FileName.Should().Be(fileName);
         uploadResponse.ExternalS3Bucket.Should().Be(TestS3Constants.TestCadsBridgeExternalBucketName);
+
         var prefix = request.DataSource.GetAttribute<DataSourceTypeInfoAttribute>()!.Prefix;
-        var key = $"{prefix}/{FileName}";
+        var key = $"{prefix}/{fileName}";
         uploadResponse.ExternalS3Key.Should().Be(key);
         uploadResponse.SizeBytes.Should().BeGreaterThan(0);
 
@@ -54,8 +54,10 @@ public class CreateTestFileEndpointTests(ApiContainerFixture apiContainerFixture
                 },
                 TestContext.Current.CancellationToken);
 
+            getObjectResponse.Should().NotBeNull();
+
             getObjectResponse.HttpStatusCode.Should().Be(HttpStatusCode.OK);
             getObjectResponse.ContentLength.Should().BeGreaterThan(0);
-        });
+        }, 2000, 5);
     }
 }
