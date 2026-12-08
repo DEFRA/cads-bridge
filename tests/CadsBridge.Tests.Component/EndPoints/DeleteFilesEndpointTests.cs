@@ -48,6 +48,7 @@ public class DeleteFilesEndpointTests
     {
         await using var factory = new CadsBridgeWebAppFactory(FlagOn);
         var client = factory.CreateClient().AddBasicTestApiKey();
+        SetupExternalObjectExists(factory);
 
         var response = await client.DeleteAsync($"{Route}?fileName={FileName}", TestContext.Current.CancellationToken);
 
@@ -68,6 +69,7 @@ public class DeleteFilesEndpointTests
         await using var factory = new CadsBridgeWebAppFactory(FlagOn);
         var client = factory.CreateClient().AddBasicTestApiKey();
         SetupListing(factory, ChunkKey(1), ChunkKey(2), $"{ChunkPrefix}other-part-0001.csv");
+        SetupExternalObjectExists(factory);
 
         var response = await client.DeleteAsync($"{Route}?fileName={FileName}", TestContext.Current.CancellationToken);
 
@@ -85,6 +87,7 @@ public class DeleteFilesEndpointTests
         await using var factory = new CadsBridgeWebAppFactory(FlagOn);
         var client = factory.CreateClient().AddBasicTestApiKey();
         SetupListing(factory, ChunkKey(1), ChunkKey(2));
+        SetupExternalObjectExists(factory);
         factory.AmazonS3Mock
             .Setup(x => x.DeleteObjectAsync(TestS3Constants.TestCadsBridgeInternalBucketName, ChunkKey(2), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new AmazonS3Exception("boom") { StatusCode = HttpStatusCode.InternalServerError });
@@ -141,7 +144,11 @@ public class DeleteFilesEndpointTests
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
-    // Must run after CreateClient: building the host re-applies the factory's default (empty) listing.
+    private static void SetupExternalObjectExists(CadsBridgeWebAppFactory factory) =>
+        factory.AmazonS3Mock
+            .Setup(x => x.GetObjectMetadataAsync(TestS3Constants.TestCadsBridgeExternalBucketName, ExternalKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GetObjectMetadataResponse { HttpStatusCode = HttpStatusCode.OK });
+
     private static void SetupListing(CadsBridgeWebAppFactory factory, params string[] keys) =>
         factory.AmazonS3Mock
             .Setup(x => x.ListObjectsV2Async(
