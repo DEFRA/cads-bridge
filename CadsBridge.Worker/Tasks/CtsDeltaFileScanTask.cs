@@ -12,17 +12,28 @@ public class CtsDeltaFileScanTask(
     ILogger<CtsDeltaFileScanTask> logger
     ) : FileScanTask(DataSourceType.CtsDelta, fileDiscoveryService, logger)
 {
-    // Delta files are to be delivered into date folders: <prefix>/<yyyy-MM-dd>/<file>
     protected override IReadOnlyList<string?> GetScanPrefixes(string? prefix)
     {
-        var days = config.DeltaScanLookbackDays;
-        if (days < 1)
+        if (!config.DeltaScanByDateFolder)
         {
-            throw new InvalidOperationException($"DataLoad:DeltaScanLookbackDays must be 1 or more, but is {days}.");
+            return [prefix];
+        }
+
+        var lookbackDays = config.DeltaScanLookbackDays;
+        if (lookbackDays < 1)
+        {
+            throw new InvalidOperationException($"DataLoad:DeltaScanLookbackDays must be 1 or more, but is {lookbackDays}.");
         }
 
         var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
 
-        return [.. Enumerable.Range(0, days).Select(i => $"{prefix}/{today.AddDays(-i):yyyy-MM-dd}")];
+        var prefixes = new List<string?>();
+        for (var i = 0; i < lookbackDays; i++)
+        {
+            var date = today.AddDays(-i);
+            prefixes.Add($"{prefix}/{date:yyyy-MM-dd}");
+        }
+
+        return prefixes;
     }
 }

@@ -28,17 +28,17 @@ public abstract class FileScanTask(
             logger.LogDebug("Starting {DataSourceTypeName} scan task ...", dataSourceTypeName);
         }
 
-        var prefixes = GetScanPrefixes(dataSourceTypePrefix);
+        var scanPrefixes = GetScanPrefixes(dataSourceTypePrefix);
 
         if (logger.IsEnabled(LogLevel.Debug))
         {
-            logger.LogDebug("Scanning prefixes: {Prefixes}", string.Join(", ", prefixes));
+            logger.LogDebug("Scanning prefixes {ScanPrefixes}", string.Join(", ", scanPrefixes));
         }
 
         var result = new List<string>();
-        foreach (var prefix in prefixes)
+        foreach (var scanPrefix in scanPrefixes)
         {
-            result.AddRange(await fileDiscoveryService.GetFileNames(prefix, cancellationToken));
+            result.AddRange(await fileDiscoveryService.GetFileNames(scanPrefix, cancellationToken));
         }
         result = [.. result.Distinct()];
 
