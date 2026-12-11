@@ -23,6 +23,8 @@ public class CtsDeltaScanJobTests(ApiContainerFixture apiContainerFixture)
     private const string CompleteFile = "CTSM_CADS_PROD_DELTA_ABC_0004_CT_PARTIES_2026-01-01-012345";
     private const string FailedFile = "CTSM_CADS_PROD_DELTA_ABC_0005_CT_PARTIES_2026-01-01-012345";
     private const string NewFile = "CTSM_CADS_PROD_DELTA_NEW_0001_CT_ANIMALS_2026-07-31-120000";
+    private const string DatedFile = "CTSM_CADS_PROD_DELTA_NEW_0002_CT_ANIMALS_2026-07-31-120000";
+    private static readonly string DateFolder = $"{DateTime.UtcNow:yyyy-MM-dd}/";
 
     [Fact]
     public async Task CtsDeltaScanJob_HappyPath_EnqueuesOnlyValidFilesNotYetCompleted()
@@ -50,9 +52,9 @@ public class CtsDeltaScanJobTests(ApiContainerFixture apiContainerFixture)
             $"T|{NewFile}.csv|01012000 00:00:00|11") + Environment.NewLine;
 
         // Upload all five test objects to the external bucket.
-        foreach (var key in new[] { $"{CompleteFile}.csv", $"{FailedFile}.csv", $"{NewFile}.csv" })
+        foreach (var key in new[] { $"{CompleteFile}.csv", $"{FailedFile}.csv", $"{NewFile}.csv", $"{DateFolder}{DatedFile}.csv" })
         {
-            var ctsmFilename = CtsmFilenameParser.Parse(key);
+            var ctsmFilename = CtsmFilenameParser.Parse(Path.GetFileName(key));
             var derivedPassword = ctsmFilename!.DerivePassword();
             using var encryptedStream = await fileContents.Encrypt(derivedPassword, Salt, TestContext.Current.CancellationToken);
             await apiContainerFixture.LocalStackFixture.S3Client.PutObjectAsync(new PutObjectRequest
@@ -82,6 +84,7 @@ public class CtsDeltaScanJobTests(ApiContainerFixture apiContainerFixture)
             externalFiles.Any(x => x.Key == $"{SourcePrefix}{CompleteFile}.csv").Should().BeTrue();
             externalFiles.Any(x => x.Key == $"{SourcePrefix}{FailedFile}.csv").Should().BeTrue();
             externalFiles.Any(x => x.Key == $"{SourcePrefix}{NewFile}.csv").Should().BeTrue();
+            externalFiles.Any(x => x.Key == $"{SourcePrefix}{DateFolder}{DatedFile}.csv").Should().BeTrue();
         }, 2000, 3);
 
         // Assert internal files
@@ -107,6 +110,9 @@ public class CtsDeltaScanJobTests(ApiContainerFixture apiContainerFixture)
             internalFiles.Any(x => x.Key == $"{DestinationPrefix}/{NewFile}/{NewFile}-part-0001.csv").Should().BeTrue();
             internalFiles.Any(x => x.Key == $"{DestinationPrefix}/{NewFile}/{NewFile}-part-0002.csv").Should().BeTrue();
             internalFiles.Any(x => x.Key == $"{DestinationPrefix}/{NewFile}/{NewFile}-part-0003.csv").Should().BeTrue();
+
+            // DeltaScanByDateFolder is off: the flat listing also picks up files in date folders.
+            internalFiles.Any(x => x.Key == $"{DestinationPrefix}/{DatedFile}/{DatedFile}-part-0001.csv").Should().BeTrue();
         }, 5000, 5);
     }
 }

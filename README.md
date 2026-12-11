@@ -110,7 +110,7 @@ QUARTZ_BULK_ENABLED=true|false
 QUARTZ_DELTA_ENABLED=true|false
 ```
 
-**Delta file layout:** the provider delivers delta files into date folders, `cads/cts/daily/<yyyy-MM-dd>/<file>` (UTC delivery date). The delta scan lists only the last `DataLoad__DeltaScanLookbackDays` date folders (default `2`: today and yesterday) and never the flat `cads/cts/daily/` folder. Bulk files stay in `cads/cts/bulk/`.
+**Delta file layout:** `DataLoad__DeltaScanByDateFolder` (default `false`). Off: the delta scan lists the whole `cads/cts/daily/` folder, which also includes date sub-folders. On: it lists only today's UTC date folder, `cads/cts/daily/<yyyy-MM-dd>/`. Switch it on once the provider delivers into date folders and the flat folder is empty. Bulk files in `cads/cts/bulk/` are not affected.
 
 ### Running the Application
 
