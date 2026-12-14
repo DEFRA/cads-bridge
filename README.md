@@ -110,6 +110,8 @@ QUARTZ_BULK_ENABLED=true|false
 QUARTZ_DELTA_ENABLED=true|false
 ```
 
+**Delta file layout:** `DataLoad__DeltaScanByDateFolder` (default `false`). Off: the delta scan lists the whole `cads/cts/daily/` folder, which also includes date sub-folders. On: it lists only the last `DataLoad__DeltaScanLookbackDays` UTC date folders (default `2`: today and yesterday), `cads/cts/daily/<yyyy-MM-dd>/`. Switch it on once the provider delivers into date folders and the flat folder is empty. Bulk files in `cads/cts/bulk/` are not affected.
+
 ### Running the Application
 
 The backend now uses a unified orchestration script found in the `cads-data-service`:

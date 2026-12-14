@@ -28,7 +28,19 @@ public abstract class FileScanTask(
             logger.LogDebug("Starting {DataSourceTypeName} scan task ...", dataSourceTypeName);
         }
 
-        var result = await fileDiscoveryService.GetFileNames(dataSourceTypePrefix, cancellationToken);
+        var scanPrefixes = GetScanPrefixes(dataSourceTypePrefix);
+
+        if (logger.IsEnabled(LogLevel.Debug))
+        {
+            logger.LogDebug("Scanning prefixes {ScanPrefixes}", string.Join(", ", scanPrefixes));
+        }
+
+        var result = new List<string>();
+        foreach (var scanPrefix in scanPrefixes)
+        {
+            result.AddRange(await fileDiscoveryService.GetFileNames(scanPrefix, cancellationToken));
+        }
+        result = [.. result.Distinct()];
 
         if (result.Count == 0)
         {
@@ -59,6 +71,8 @@ public abstract class FileScanTask(
             logger.LogInformation("Enqueued {Count} file import messages.", validFileKeys.Count);
         }
     }
+
+    protected virtual IReadOnlyList<string?> GetScanPrefixes(string? prefix) => [prefix];
 
     private async Task<List<string>> GetKeysToEnqueue(List<string> objectKeys, CancellationToken cancellationToken)
     {
