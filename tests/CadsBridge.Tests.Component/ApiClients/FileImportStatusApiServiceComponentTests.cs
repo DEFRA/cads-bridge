@@ -12,6 +12,7 @@ namespace CadsBridge.Tests.Component.ApiClients;
 public class FileImportStatusApiServiceComponentTests
 {
     private const string ClientName = nameof(ApiClientNames.CdsApi);
+    private const string FileImportsBaseUrl = "/api/v1/cads/systemadmin/fileimports";
 
     // A valid absolute BaseUrl is required or AddApiClients skips registering the client entirely.
     private static Dictionary<string, string?> CdsApiConfig() => new()
@@ -42,7 +43,7 @@ public class FileImportStatusApiServiceComponentTests
         stub.Requests.Should().ContainSingle();
         stub.Requests[0].Method.Should().Be(HttpMethod.Post);
         stub.Requests[0].RequestUri!.AbsolutePath
-            .Should().Be($"/api/v1/systemadmin/fileimports/99/{segment}");
+            .Should().Be($"{FileImportsBaseUrl}/99/{segment}");
     }
 
     [Fact]
@@ -59,6 +60,6 @@ public class FileImportStatusApiServiceComponentTests
         stub.Requests.Should().ContainSingle();
         stub.Requests[0].Method.Should().Be(HttpMethod.Post);
         stub.Requests[0].RequestUri!.AbsolutePath
-            .Should().Be("/api/v1/systemadmin/fileimports/99/reset");
+            .Should().Be($"{FileImportsBaseUrl}/99/reset");
     }
 }

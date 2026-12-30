@@ -10,7 +10,7 @@ namespace CadsBridge.Endpoints.SqsAdmin;
 
 public static class SqsAdminEndpointExtensions
 {
-    public const string ApiRoutePrefix = "/api/v1/systemadmin/sqs";
+    public const string ApiRoutePrefix = "/api/v1/cads/systemadmin/sqs";
 
     public static void CreateSqsAdminEndpoints(this IEndpointRouteBuilder app)
     {

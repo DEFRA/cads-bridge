@@ -18,6 +18,8 @@ public class FileImportStatusApiServiceTests
     private readonly Mock<IHttpClientFactory> _httpClientFactory = new();
     private readonly Mock<ILogger<FileImportApiService>> _logger = new();
 
+    private const string FileImportsBaseUrl = "/api/v1/cads/systemadmin/fileimports";
+
     private FileImportApiService CreateSut(HttpMessageHandler handler)
     {
         // Enable all log levels so the IsEnabled-guarded logging branches are exercised.
@@ -76,7 +78,7 @@ public class FileImportStatusApiServiceTests
 
             handler.Requests.Should().ContainSingle();
             handler.Requests[0].RequestUri!.PathAndQuery
-                .Should().Be("/api/v1/systemadmin/fileimports/search?fileName=my%20file.csv");
+                .Should().Be($"{FileImportsBaseUrl}/search?fileName=my%20file.csv");
         }
 
         [Theory]
@@ -198,7 +200,7 @@ public class FileImportStatusApiServiceTests
 
             handler.Requests.Should().ContainSingle();
             var request = handler.Requests[0];
-            request.RequestUri!.PathAndQuery.Should().Be("/api/v1/systemadmin/fileimports");
+            request.RequestUri!.PathAndQuery.Should().Be(FileImportsBaseUrl);
             request.Method.Should().Be(HttpMethod.Post);
 
             var body = await request.Content!.ReadAsStringAsync(TestContext.Current.CancellationToken);
@@ -403,7 +405,7 @@ public class FileImportStatusApiServiceTests
             var request = handler.Requests[0];
             request.Method.Should().Be(HttpMethod.Post);
             request.RequestUri!.PathAndQuery
-                .Should().Be($"/api/v1/systemadmin/fileimports/42/{segment}");
+                .Should().Be($"{FileImportsBaseUrl}/42/{segment}");
         }
 
         [Theory]
@@ -468,7 +470,7 @@ public class FileImportStatusApiServiceTests
             var request = handler.Requests[0];
             request.Method.Should().Be(HttpMethod.Post);
             request.RequestUri!.PathAndQuery
-                .Should().Be("/api/v1/systemadmin/fileimports/7/failed");
+                .Should().Be($"{FileImportsBaseUrl}/7/failed");
         }
 
         [Fact]
@@ -519,7 +521,7 @@ public class FileImportStatusApiServiceTests
             var request = handler.Requests[0];
             request.Method.Should().Be(HttpMethod.Post);
             request.RequestUri!.PathAndQuery
-                .Should().Be("/api/v1/systemadmin/fileimports/7/reset");
+                .Should().Be($"{FileImportsBaseUrl}/7/reset");
         }
 
         [Fact]

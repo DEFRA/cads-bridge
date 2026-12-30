@@ -2,27 +2,31 @@ namespace CadsBridge.Testing.Support.Constants;
 
 public static class TestEndpointConstants
 {
-    // SqsAdmin - route paths
-    public const string SqsAdminQueuesRoot = "/api/v1/systemadmin/sqs/queues";
+    // # SystemAdmin root url
+    public const string SystemAdminRoot = "/api/v1/cads/systemadmin/";
 
-    // SqsAdmin - GetQueues
-    public const string SqsAdminGetQueuesEndpoint = SqsAdminQueuesRoot;
+    // ## SqsAdmin
+    // ## SqsAdmin root url
+    public const string SystemAdminSqsAdminRoot = SystemAdminRoot + "sqs/queues";
 
-    // SqsAdmin - GetMetrics
-    public const string SqsAdminGetMetricsEndpoint = SqsAdminQueuesRoot + "/{0}/metrics";
+    // ### SqsAdmin - GetQueues
+    public const string SqsAdminGetQueuesEndpoint = SystemAdminSqsAdminRoot;
 
-    // SqsAdmin - GetMessages
-    public const string SqsAdminGetMessagesEndpoint = SqsAdminQueuesRoot + "/{0}/messages";
+    // ### SqsAdmin - GetMetrics
+    public const string SqsAdminGetMetricsEndpoint = SystemAdminSqsAdminRoot + "/{0}/metrics";
 
-    // SqsAdmin - GetDlqMessages
-    public const string SqsAdminGetDlqMessagesEndpoint = SqsAdminQueuesRoot + "/{0}/dlq/messages";
+    // ### SqsAdmin - GetMessages
+    public const string SqsAdminGetMessagesEndpoint = SystemAdminSqsAdminRoot + "/{0}/messages";
 
-    // SqsAdmin - GetDlqMetrics
-    public const string SqsAdminGetDlqMetricsEndpoint = SqsAdminQueuesRoot + "/{0}/dlq/metrics";
+    // ### SqsAdmin - GetDlqMessages
+    public const string SqsAdminGetDlqMessagesEndpoint = SystemAdminSqsAdminRoot + "/{0}/dlq/messages";
 
-    // SqsAdmin - ReplayDlq
-    public const string SqsAdminReplayDlqEndpoint = SqsAdminQueuesRoot + "/{0}/dlq/replay";
+    // ### SqsAdmin - GetDlqMetrics
+    public const string SqsAdminGetDlqMetricsEndpoint = SystemAdminSqsAdminRoot + "/{0}/dlq/metrics";
 
-    // SqsAdmin - ReplayDlqMessage
-    public const string SqsAdminReplayDlqMessageEndpoint = SqsAdminQueuesRoot + "/{0}/dlq/replay/{1}";
+    // ### SqsAdmin - ReplayDlq
+    public const string SqsAdminReplayDlqEndpoint = SystemAdminSqsAdminRoot + "/{0}/dlq/replay";
+
+    // ### SqsAdmin - ReplayDlqMessage
+    public const string SqsAdminReplayDlqMessageEndpoint = SystemAdminSqsAdminRoot + "/{0}/dlq/replay/{1}";
 }
