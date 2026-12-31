@@ -20,7 +20,7 @@ public class FileImportApiService(
     : IFileImportApiService
 {
     private readonly HttpClient _httpClient = httpClientFactory.CreateClient(nameof(ApiClientNames.CdsApi));
-    private const string BaseApiUrl = "api/v1/systemadmin/fileimports";
+    private const string BaseApiUrl = "api/v1/cads/systemadmin/fileimports";
     private const string GetByFileNameEndpoint = "search";
     private const string MarkResetEndpoint = "reset";
     private const string MarkFailedEndpoint = "failed";

@@ -18,7 +18,6 @@ namespace CadsBridge.Tests.Integration.Endpoints.TestSupport;
 [Collection("CadsBridgeIntegration"), Trait("Dependence", "testcontainers")]
 public class DeleteFilesEndpointTests(ApiContainerFixture apiContainerFixture)
 {
-    private const string Route = "/api/v1/test-support/files";
     private const string ExternalBucket = TestS3Constants.TestCadsBridgeExternalBucketName;
     private const string InternalBucket = TestS3Constants.TestCadsBridgeInternalBucketName;
 
@@ -140,7 +139,7 @@ public class DeleteFilesEndpointTests(ApiContainerFixture apiContainerFixture)
         await PutAsync(ExternalBucket, sentinel);
 
         var response = await apiContainerFixture.HttpClient!.DeleteAsync(
-            $"{Route}?fileName={Uri.EscapeDataString(fileName)}", TestContext.Current.CancellationToken);
+            $"{TestEndpointConstants.FilesDeleteFilesEndpoint}?fileName={Uri.EscapeDataString(fileName)}", TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ExistsAsync(ExternalBucket, sentinel)).Should().BeTrue();
@@ -152,7 +151,7 @@ public class DeleteFilesEndpointTests(ApiContainerFixture apiContainerFixture)
         using var client = new HttpClient { BaseAddress = apiContainerFixture.HttpClient!.BaseAddress };
 
         var response = await client.DeleteAsync(
-            $"{Route}?fileName={NewE2eFileName()}", TestContext.Current.CancellationToken);
+            $"{TestEndpointConstants.FilesDeleteFilesEndpoint}?fileName={NewE2eFileName()}", TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
@@ -179,14 +178,14 @@ public class DeleteFilesEndpointTests(ApiContainerFixture apiContainerFixture)
         var client = apiContainerFixture.HttpClient!;
 
         var upload = await client.PostAsync(
-            Route,
+            TestEndpointConstants.FilesUploadTestFilesToExternalS3Endpoint,
             HttpContentUtility.CreateApplicationJsonAsStringContent(
                 new CreateTestFileRequest(fileName, BuildFile(fileName, RecordCount), DataSourceType.CtsBulk)),
             TestContext.Current.CancellationToken);
         upload.StatusCode.Should().Be(HttpStatusCode.Created);
 
         var import = await client.PostAsync(
-            "api/v1/import",
+            TestEndpointConstants.ImportEndpoint,
             HttpContentUtility.CreateApplicationJsonAsStringContent(
                 new CsvDataFileImportRequest([new CsvDataFileImportRequestItem($"cads/cts/bulk/{fileName}")])),
             TestContext.Current.CancellationToken);
@@ -196,7 +195,7 @@ public class DeleteFilesEndpointTests(ApiContainerFixture apiContainerFixture)
         await AsyncAssert.WaitForAssertion(async () =>
         {
             var response = await client.GetAsync(
-                $"/api/v1/test-support/internal-files?fileName={Uri.EscapeDataString(fileName)}",
+                $"{TestEndpointConstants.FilesGetInternalFilesEndpoint}?fileName={Uri.EscapeDataString(fileName)}",
                 TestContext.Current.CancellationToken);
             var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
             var chunks = JsonSerializer.Deserialize<GetInternalFilesResponse>(body, JsonDefaults.DefaultOptions)!;
@@ -207,7 +206,7 @@ public class DeleteFilesEndpointTests(ApiContainerFixture apiContainerFixture)
     private async Task<DeleteFilesResponse> DeleteAsync(string fileName)
     {
         var response = await apiContainerFixture.HttpClient!.DeleteAsync(
-            $"{Route}?fileName={Uri.EscapeDataString(fileName)}", TestContext.Current.CancellationToken);
+            $"{TestEndpointConstants.FilesDeleteFilesEndpoint}?fileName={Uri.EscapeDataString(fileName)}", TestContext.Current.CancellationToken);
 
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.OK, body);

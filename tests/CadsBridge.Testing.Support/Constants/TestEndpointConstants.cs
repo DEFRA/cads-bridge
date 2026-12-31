@@ -2,27 +2,60 @@ namespace CadsBridge.Testing.Support.Constants;
 
 public static class TestEndpointConstants
 {
-    // SqsAdmin - route paths
-    public const string SqsAdminQueuesRoot = "/api/v1/systemadmin/sqs/queues";
+    // # SystemAdmin root url
+    public const string SystemAdminRoot = "/api/v1/cads/systemadmin/";
 
-    // SqsAdmin - GetQueues
-    public const string SqsAdminGetQueuesEndpoint = SqsAdminQueuesRoot;
+    // ## SqsAdmin
+    // ## SqsAdmin root url
+    public const string SystemAdminSqsAdminRoot = SystemAdminRoot + "sqs/queues";
 
-    // SqsAdmin - GetMetrics
-    public const string SqsAdminGetMetricsEndpoint = SqsAdminQueuesRoot + "/{0}/metrics";
+    // ### SqsAdmin - GetQueues
+    public const string SqsAdminGetQueuesEndpoint = SystemAdminSqsAdminRoot;
 
-    // SqsAdmin - GetMessages
-    public const string SqsAdminGetMessagesEndpoint = SqsAdminQueuesRoot + "/{0}/messages";
+    // ### SqsAdmin - GetMetrics
+    public const string SqsAdminGetMetricsEndpoint = SystemAdminSqsAdminRoot + "/{0}/metrics";
 
-    // SqsAdmin - GetDlqMessages
-    public const string SqsAdminGetDlqMessagesEndpoint = SqsAdminQueuesRoot + "/{0}/dlq/messages";
+    // ### SqsAdmin - GetMessages
+    public const string SqsAdminGetMessagesEndpoint = SystemAdminSqsAdminRoot + "/{0}/messages";
 
-    // SqsAdmin - GetDlqMetrics
-    public const string SqsAdminGetDlqMetricsEndpoint = SqsAdminQueuesRoot + "/{0}/dlq/metrics";
+    // ### SqsAdmin - GetDlqMessages
+    public const string SqsAdminGetDlqMessagesEndpoint = SystemAdminSqsAdminRoot + "/{0}/dlq/messages";
 
-    // SqsAdmin - ReplayDlq
-    public const string SqsAdminReplayDlqEndpoint = SqsAdminQueuesRoot + "/{0}/dlq/replay";
+    // ### SqsAdmin - GetDlqMetrics
+    public const string SqsAdminGetDlqMetricsEndpoint = SystemAdminSqsAdminRoot + "/{0}/dlq/metrics";
 
-    // SqsAdmin - ReplayDlqMessage
-    public const string SqsAdminReplayDlqMessageEndpoint = SqsAdminQueuesRoot + "/{0}/dlq/replay/{1}";
+    // ### SqsAdmin - ReplayDlq
+    public const string SqsAdminReplayDlqEndpoint = SystemAdminSqsAdminRoot + "/{0}/dlq/replay";
+
+    // ### SqsAdmin - ReplayDlqMessage
+    public const string SqsAdminReplayDlqMessageEndpoint = SystemAdminSqsAdminRoot + "/{0}/dlq/replay/{1}";
+
+    // # Storage root url
+    public const string StorageRoot = "/api/v1/cads/storage/";
+
+    // # Storage
+    // ## Storage - Import
+    public const string ImportEndpoint = StorageRoot + "import";
+
+    // ## Storage - Split
+    public const string SplitEndpoint = StorageRoot + "split";
+
+    // ## Storage - Import
+    public const string DataSeedImportEndpoint = StorageRoot + "data-seed/import";
+
+    // # TestSupport root url
+    public const string TestSupportRoot = "/api/v1/cads/test-support/";
+
+    // ## Files
+    // ## Files root url
+    public const string FilesRoot = TestSupportRoot + "files";
+
+    // ### Files - UploadTestFilesToExternalS3
+    public const string FilesUploadTestFilesToExternalS3Endpoint = FilesRoot;
+
+    // ### Files - GetInternalFiles
+    public const string FilesGetInternalFilesEndpoint = FilesRoot + "/internal";
+
+    // ### Files - DeleteFiles
+    public const string FilesDeleteFilesEndpoint = FilesRoot;
 }

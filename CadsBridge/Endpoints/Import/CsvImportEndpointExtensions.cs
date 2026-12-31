@@ -1,9 +1,11 @@
-using Asp.Versioning;
 using CadsBridge.Application.DataLoad.Jobs;
 using CadsBridge.Application.DataLoad.Scanning;
 using CadsBridge.Application.DataLoad.Services;
 using CadsBridge.Core.Correlation;
+using CadsBridge.Endpoints.Extensions;
 using CadsBridge.Endpoints.Import.Requests;
+using CadsBridge.Endpoints.Import.Responses;
+using CadsBridge.Endpoints.Versioning;
 using CadsBridge.Infrastructure.Authentication.Configuration;
 using Microsoft.AspNetCore.Mvc;
 using System.Threading.Channels;
@@ -12,54 +14,29 @@ namespace CadsBridge.Endpoints.Import;
 
 public static class CsvImportEndpointExtensions
 {
+    public const string ApiRoutePrefix = "cads/storage";
+
     public static void CreateCsvImportEndpoints(this IEndpointRouteBuilder app)
     {
-        var versionSet = app
-            .NewApiVersionSet()
-            .HasApiVersion(new ApiVersion(1, 0))
-            .ReportApiVersions()
-            .Build();
+        var storageApp = app.MapVersionedApi(ApiRoutePrefix)
+            .MarkInternal();
 
-        var v1 = app
-            .MapGroup("/api/v{version:apiVersion}")
-            .WithApiVersionSet(versionSet)
-            .MapToApiVersion(new ApiVersion(1, 0));
+        var fileImport = storageApp.MapGroup(string.Empty)
+            .RequireAuthorization(AuthenticationConstants.DefaultPolicy)
+            .WithTags("FileImport")
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
 
-        v1.MapPost("import", Import)
-            .RequireAuthorization(AuthenticationConstants.DefaultPolicy);
+        fileImport.MapPost("/import", Import)
+            .Produces<CsvDataFileImportResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
 
-        v1.MapPost("split", Split)
-            .RequireAuthorization(AuthenticationConstants.DefaultPolicy);
+        fileImport.MapPost("/split", Split)
+            .Produces<CsvDataFileSplitResponse>(StatusCodes.Status200OK);
 
-        v1.MapGet("data-seed/import", GetDataSeed)
-            .RequireAuthorization(AuthenticationConstants.DefaultPolicy);
-    }
-
-    private static async Task<IResult> GetDataSeed(Channel<DataSeedFileLoadJob> channel, IConfiguration configuration, IDataSeedFileLoadService dataSeedFileLoader)
-    {
-        if (!configuration.GetValue<bool>("EnableDataSeedingImportEndpoints", false))
-        {
-            return Results.Ok("Data seeding import is disabled.");
-        }
-
-        var files = dataSeedFileLoader.GetFiles();
-        if (files.Count == 0)
-        {
-            return Results.Ok("No data seed files found.");
-        }
-
-        foreach (var file in files)
-        {
-            var jobId = Guid.NewGuid().ToString("N");
-            await channel.Writer.WriteAsync(new DataSeedFileLoadJob(
-                JobId: jobId,
-                FileName: file.FilePath,
-                TargetKey: $"data-seed/{file.FileName}",
-                CorrelationId: CorrelationIdContext.Value
-            ));
-        }
-
-        return Results.Ok(new { fileCount = files.Count, files = files.Select(f => f.FileName) });
+        fileImport.MapGet("/data-seed/import", GetDataSeed)
+            .Produces<DataSeedFileLoadResponse>(StatusCodes.Status200OK);
     }
 
     private static async Task<IResult> Import(
@@ -100,7 +77,7 @@ public static class CsvImportEndpointExtensions
             }
         }
 
-        return Results.Ok(new { SourceKeysImporting = sourceKeys });
+        return Results.Ok(new CsvDataFileImportResponse(sourceKeys));
     }
 
     private static async Task<IResult> Split([FromBody] CsvDataFileSplitRequest request, Channel<CsvDataFileSplitJob> channel)
@@ -110,6 +87,33 @@ public static class CsvImportEndpointExtensions
             await channel.Writer.WriteAsync(new CsvDataFileSplitJob(file.Key, CorrelationId: CorrelationIdContext.Value));
         }
 
-        return Results.Ok();
+        return Results.Ok(new CsvDataFileSplitResponse(CorrelationIdContext.Value ?? Guid.NewGuid().ToString()));
+    }
+
+    private static async Task<IResult> GetDataSeed(Channel<DataSeedFileLoadJob> channel, IConfiguration configuration, IDataSeedFileLoadService dataSeedFileLoader)
+    {
+        if (!configuration.GetValue<bool>("EnableDataSeedingImportEndpoints", false))
+        {
+            return Results.Ok("Data seeding import is disabled.");
+        }
+
+        var files = dataSeedFileLoader.GetFiles();
+        if (files.Count == 0)
+        {
+            return Results.Ok("No data seed files found.");
+        }
+
+        foreach (var file in files)
+        {
+            var jobId = Guid.NewGuid().ToString("N");
+            await channel.Writer.WriteAsync(new DataSeedFileLoadJob(
+                JobId: jobId,
+                FileName: file.FilePath,
+                TargetKey: $"data-seed/{file.FileName}",
+                CorrelationId: CorrelationIdContext.Value
+            ));
+        }
+
+        return Results.Ok(new DataSeedFileLoadResponse(files.Count, [.. files.Select(f => f.FileName)]));
     }
 }

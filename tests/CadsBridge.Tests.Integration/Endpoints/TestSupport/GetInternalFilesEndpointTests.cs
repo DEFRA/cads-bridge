@@ -18,8 +18,6 @@ namespace CadsBridge.Tests.Integration.Endpoints.TestSupport;
 [Collection("CadsBridgeIntegration"), Trait("Dependence", "testcontainers")]
 public class GetInternalFilesEndpointTests(ApiContainerFixture apiContainerFixture)
 {
-    private const string Route = "/api/v1/test-support/internal-files";
-
     private const int RecordCount = 11;
 
     [Fact]
@@ -85,7 +83,7 @@ public class GetInternalFilesEndpointTests(ApiContainerFixture apiContainerFixtu
     public async Task GetInternalFiles_WithBadOrNonE2eFileName_ReturnsBadRequest(string fileName)
     {
         var response = await apiContainerFixture.HttpClient!.GetAsync(
-            $"{Route}?fileName={Uri.EscapeDataString(fileName)}", TestContext.Current.CancellationToken);
+            $"{TestEndpointConstants.FilesGetInternalFilesEndpoint}?fileName={Uri.EscapeDataString(fileName)}", TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
@@ -96,7 +94,7 @@ public class GetInternalFilesEndpointTests(ApiContainerFixture apiContainerFixtu
         using var client = new HttpClient { BaseAddress = apiContainerFixture.HttpClient!.BaseAddress };
 
         var response = await client.GetAsync(
-            $"{Route}?fileName={NewE2eFileName()}", TestContext.Current.CancellationToken);
+            $"{TestEndpointConstants.FilesGetInternalFilesEndpoint}?fileName={NewE2eFileName()}", TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
@@ -121,7 +119,7 @@ public class GetInternalFilesEndpointTests(ApiContainerFixture apiContainerFixtu
     private async Task UploadAsync(string fileName, string content)
     {
         var response = await apiContainerFixture.HttpClient!.PostAsync(
-            "/api/v1/test-support/files",
+            TestEndpointConstants.FilesUploadTestFilesToExternalS3Endpoint,
             HttpContentUtility.CreateApplicationJsonAsStringContent(
                 new CreateTestFileRequest(fileName, content, DataSourceType.CtsBulk)),
             TestContext.Current.CancellationToken);
@@ -132,7 +130,7 @@ public class GetInternalFilesEndpointTests(ApiContainerFixture apiContainerFixtu
     private async Task TriggerImportAsync(string externalKey)
     {
         var response = await apiContainerFixture.HttpClient!.PostAsync(
-            "api/v1/import",
+            TestEndpointConstants.ImportEndpoint,
             HttpContentUtility.CreateApplicationJsonAsStringContent(
                 new CsvDataFileImportRequest([new CsvDataFileImportRequestItem(externalKey)])),
             TestContext.Current.CancellationToken);
@@ -143,7 +141,7 @@ public class GetInternalFilesEndpointTests(ApiContainerFixture apiContainerFixtu
     private async Task<GetInternalFilesResponse> ListAsync(string fileName)
     {
         var response = await apiContainerFixture.HttpClient!.GetAsync(
-            $"{Route}?fileName={Uri.EscapeDataString(fileName)}", TestContext.Current.CancellationToken);
+            $"{TestEndpointConstants.FilesGetInternalFilesEndpoint}?fileName={Uri.EscapeDataString(fileName)}", TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 

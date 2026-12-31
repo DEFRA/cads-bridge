@@ -15,7 +15,7 @@ namespace CadsBridge.Tests.Component.Endpoints.TestSupport;
 
 public class DeleteFilesEndpointTests
 {
-    private const string Route = "/api/v1/test-support/files";
+    private const string Route = TestEndpointConstants.FilesDeleteFilesEndpoint;
 
     private const string FileName = "CTSM_CADS_ETE_BULK_00001_001_CT_LOCATIONS_2026-07-28-094638.csv";
     private const string Stem = "CTSM_CADS_ETE_BULK_00001_001_CT_LOCATIONS_2026-07-28-094638";

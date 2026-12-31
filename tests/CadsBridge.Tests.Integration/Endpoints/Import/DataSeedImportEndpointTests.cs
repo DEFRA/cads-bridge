@@ -1,3 +1,4 @@
+using CadsBridge.Testing.Support.Constants;
 using CadsBridge.Testing.Support.TestFixtures.Containers;
 using FluentAssertions;
 using System.Net;
@@ -10,7 +11,7 @@ public class DataSeedImportEndpointTests(ApiContainerFixture apiContainerFixture
     [Fact]
     public async Task GetDataSeedImport_WhenEnabledAndNoSqlFiles_Returns200WithNoFilesMessage()
     {
-        var response = await apiContainerFixture.HttpClient!.GetAsync("api/v1/data-seed/import", TestContext.Current.CancellationToken);
+        var response = await apiContainerFixture.HttpClient!.GetAsync(TestEndpointConstants.DataSeedImportEndpoint, TestContext.Current.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);

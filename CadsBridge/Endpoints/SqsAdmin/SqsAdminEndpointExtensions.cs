@@ -1,7 +1,9 @@
 using CadsBridge.Application.SqsAdmin.Services;
 using CadsBridge.Core.DTOs.SqsAdmin;
+using CadsBridge.Endpoints.Extensions;
 using CadsBridge.Endpoints.SqsAdmin.Requests;
 using CadsBridge.Endpoints.SqsAdmin.Responses;
+using CadsBridge.Endpoints.Versioning;
 using CadsBridge.Infrastructure.Authentication.Configuration;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
@@ -10,30 +12,42 @@ namespace CadsBridge.Endpoints.SqsAdmin;
 
 public static class SqsAdminEndpointExtensions
 {
-    public const string ApiRoutePrefix = "/api/v1/systemadmin/sqs";
+    public const string ApiRoutePrefix = "cads/systemadmin";
 
     public static void CreateSqsAdminEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet($"{ApiRoutePrefix}/queues", GetQueues)
-            .RequireAuthorization(AuthenticationConstants.AadSqsAdminExecutePolicy);
+        var systemAdminApp = app.MapVersionedApi(ApiRoutePrefix)
+            .MarkInternal();
 
-        app.MapGet($"{ApiRoutePrefix}/queues/{{queue}}/metrics", GetMetrics)
-            .RequireAuthorization(AuthenticationConstants.AadSqsAdminExecutePolicy);
+        var queues = systemAdminApp.MapGroup("/sqs/queues")
+            .RequireAuthorization(AuthenticationConstants.AadSqsAdminExecutePolicy)
+            .WithTags("SqsAdmin")
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
 
-        app.MapGet($"{ApiRoutePrefix}/queues/{{queue}}/messages", GetMessages)
-            .RequireAuthorization(AuthenticationConstants.AadSqsAdminExecutePolicy);
+        queues.MapGet(string.Empty, GetQueues)
+            .Produces<GetQueuesResponse>(StatusCodes.Status200OK);
 
-        app.MapGet($"{ApiRoutePrefix}/queues/{{queue}}/dlq/messages", GetDlqMessages)
-            .RequireAuthorization(AuthenticationConstants.AadSqsAdminExecutePolicy);
+        var queue = queues.MapGroup("/{queue}");
+        queue.MapGet("/metrics", GetMetrics)
+            .Produces<GetQueueMetricsResponse>(StatusCodes.Status200OK);
 
-        app.MapGet($"{ApiRoutePrefix}/queues/{{queue}}/dlq/metrics", GetDlqMetrics)
-            .RequireAuthorization(AuthenticationConstants.AadSqsAdminExecutePolicy);
+        queue.MapGet("/messages", GetMessages)
+            .Produces<GetQueueMessagesResponse>(StatusCodes.Status200OK);
 
-        app.MapPost($"{ApiRoutePrefix}/queues/{{queue}}/dlq/replay", ReplayMessagesToQueue)
-            .RequireAuthorization(AuthenticationConstants.AadSqsAdminExecutePolicy);
+        var dlq = queue.MapGroup("/dlq");
+        dlq.MapGet("/messages", GetDlqMessages)
+            .Produces<GetQueueMessagesResponse>(StatusCodes.Status200OK);
 
-        app.MapPost($"{ApiRoutePrefix}/queues/{{queue}}/dlq/replay/{{messageId}}", ReplayMessageToQueue)
-            .RequireAuthorization(AuthenticationConstants.AadSqsAdminExecutePolicy);
+        dlq.MapGet("/metrics", GetDlqMetrics)
+            .Produces<GetQueueMetricsResponse>(StatusCodes.Status200OK);
+
+        dlq.MapPost("/replay", ReplayMessagesToQueue)
+            .Produces<ReplayDlqResponse>(StatusCodes.Status200OK);
+
+        dlq.MapPost("/replay/{messageId}", ReplayMessageToQueue)
+            .Produces<ReplayDlqMessageResponse>(StatusCodes.Status200OK);
     }
 
     private static async Task<IResult> GetQueues(

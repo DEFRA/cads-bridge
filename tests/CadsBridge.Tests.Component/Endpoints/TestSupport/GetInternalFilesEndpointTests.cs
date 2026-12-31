@@ -1,6 +1,7 @@
 using CadsBridge.Application.TestSupport.Models;
 using CadsBridge.Application.TestSupport.Services;
 using CadsBridge.Infrastructure.Storage.Clients;
+using CadsBridge.Testing.Support.Constants;
 using CadsBridge.Testing.Support.Utilities.Http;
 using CadsBridge.Tests.Component.TestFixtures;
 using FluentAssertions;
@@ -12,7 +13,7 @@ namespace CadsBridge.Tests.Component.Endpoints.TestSupport;
 
 public class GetInternalFilesEndpointTests
 {
-    private const string Route = "/api/v1/test-support/internal-files";
+    private const string Route = TestEndpointConstants.FilesGetInternalFilesEndpoint;
     private const string FileName = "CTSM_CADS_ETE_BULK_00001_001_CT_LOCATIONS_2026-07-28-094638.csv";
 
     private static readonly Dictionary<string, string?> s_flagOn = new() { ["EnableTestSupportEndpoints"] = "true" };

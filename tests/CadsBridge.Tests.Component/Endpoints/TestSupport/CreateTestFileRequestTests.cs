@@ -1,5 +1,6 @@
 using CadsBridge.Application.DataLoad.Scanning;
 using CadsBridge.Endpoints.TestSupport.Requests;
+using CadsBridge.Testing.Support.Constants;
 using CadsBridge.Testing.Support.Utilities.Http;
 using CadsBridge.Tests.Component.TestFixtures;
 using FluentAssertions;
@@ -99,7 +100,7 @@ public class CreateTestFileRequestTests
             """;
         var client = factory.CreateClient().AddBasicTestApiKey();
 
-        var response = await client.PostAsync("/api/v1/test-support/files",
+        var response = await client.PostAsync(TestEndpointConstants.FilesUploadTestFilesToExternalS3Endpoint,
             HttpContentUtility.CreateApplicationJsonAsStringContent(json), TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(expected);
@@ -136,7 +137,7 @@ public class CreateTestFileRequestTests
                                                                                   DataSourceType.CtsBulk));
         var client = factory.CreateClient().AddBasicTestApiKey();
         var response =
-            await client.PostAsync("/api/v1/test-support/files", content, TestContext.Current.CancellationToken);
+            await client.PostAsync(TestEndpointConstants.FilesUploadTestFilesToExternalS3Endpoint, content, TestContext.Current.CancellationToken);
 
         return response;
     }
