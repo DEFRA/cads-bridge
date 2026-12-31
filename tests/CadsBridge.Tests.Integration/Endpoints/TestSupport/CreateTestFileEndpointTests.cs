@@ -27,7 +27,7 @@ public class CreateTestFileEndpointTests(ApiContainerFixture apiContainerFixture
 
         // Act
         var response = await apiContainerFixture.HttpClient!.PostAsync(
-            "/api/v1/test-support/files", content, TestContext.Current.CancellationToken);
+            TestEndpointConstants.FilesUploadTestFilesToExternalS3Endpoint, content, TestContext.Current.CancellationToken);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Created);

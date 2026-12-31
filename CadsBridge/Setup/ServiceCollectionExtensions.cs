@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using CadsBridge.Application.Attributes;
 using CadsBridge.Application.Identity;
 using CadsBridge.Application.Setup;
 using CadsBridge.Infrastructure.Authentication.Configuration;
@@ -50,6 +51,13 @@ public static class ServiceCollectionExtensions
         })
         .AddOpenApi(options =>
         {
+            var showInternal = configuration.GetValue("OpenApi:SetInternalAsVisible", false);
+            var existing = options.Document.ShouldInclude;
+
+            options.Document.ShouldInclude = d =>
+                existing(d) &&
+                    (showInternal || !d.ActionDescriptor.EndpointMetadata.OfType<InternalApiAttribute>().Any());
+
             options.Document.AddDocumentTransformer((document, context, cancellationToken) =>
             {
                 document.Components ??= new OpenApiComponents();

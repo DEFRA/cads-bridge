@@ -1,8 +1,10 @@
 using CadsBridge.Application.TestSupport.Services;
 using CadsBridge.Core.Exceptions;
+using CadsBridge.Endpoints.Extensions;
 using CadsBridge.Endpoints.TestSupport.Requests;
 using CadsBridge.Endpoints.TestSupport.Responses;
 using CadsBridge.Endpoints.TestSupport.Validators;
+using CadsBridge.Endpoints.Versioning;
 using CadsBridge.Infrastructure.Authentication.Configuration;
 using CadsBridge.Infrastructure.Storage.Clients;
 using FluentValidation;
@@ -13,18 +15,32 @@ namespace CadsBridge.Endpoints.TestSupport;
 
 public static class TestSupportEndpointExtensions
 {
+    public const string ApiRoutePrefix = "cads/test-support";
     private const int MaxContentSizeBytes = 64 * 1024;
 
     public static void CreateTestSupportEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/api/v1/test-support/files", UploadTestFilesToExternalS3)
-            .RequireAuthorization(AuthenticationConstants.DefaultPolicy);
+        var testSupportApp = app.MapVersionedApi(ApiRoutePrefix)
+            .MarkInternal();
 
-        app.MapGet("/api/v1/test-support/internal-files", GetInternalFiles)
-            .RequireAuthorization(AuthenticationConstants.DefaultPolicy);
+        var files = testSupportApp.MapGroup("/files")
+            .RequireAuthorization(AuthenticationConstants.DefaultPolicy)
+            .WithTags("TestSupport")
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
 
-        app.MapDelete("/api/v1/test-support/files", DeleteFiles)
-            .RequireAuthorization(AuthenticationConstants.DefaultPolicy);
+        files.MapPost(string.Empty, UploadTestFilesToExternalS3)
+            .Produces<CreateTestFileResponse>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        files.MapGet("/internal", GetInternalFiles)
+            .Produces<InternalFileChunkResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        files.MapDelete(string.Empty, DeleteFiles)
+            .Produces<DeleteFilesResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
     }
 
     private static async Task<IResult> UploadTestFilesToExternalS3(
